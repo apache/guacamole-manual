@@ -1585,13 +1585,12 @@ certificate with `ca-cert`, pin the server's public key with `pubkey`, or
 disable verification with `ignore-cert`.
 
 `ca-cert`
-: The path to a PEM file, on the server running guacd, that contains the
-  certificate of the Certificate Authority (CA) that signed the SPICE
-  server's TLS certificate. If provided, this CA is used when the server's
-  certificate chain is verified, and the connection will be rejected if
-  verification fails. It has no effect if `pubkey` is given or `ignore-cert`
-  is "true", since neither of those verifies the chain. This parameter is
-  optional.
+: The PEM-encoded certificate of the Certificate Authority (CA) that signed
+  the SPICE server's TLS certificate. Several certificates may be given, one
+  after another. If provided, this CA is used when the server's certificate
+  chain is verified, and the connection will be rejected if verification
+  fails. It has no effect if `pubkey` is given or `ignore-cert` is "true",
+  since neither of those verifies the chain. This parameter is optional.
 
 `cert-subject`
 : The expected subject string of the SPICE server's TLS certificate. If
