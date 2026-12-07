@@ -1522,6 +1522,8 @@ commonly exposed by QEMU virtual machines; the default port is 5900.
 
 `hostname`
 : The hostname or IP address of the SPICE server Guacamole should connect to.
+  *This parameter is required.* There is no default; unlike some other
+  protocols, SPICE does not fall back to connecting to localhost.
 
 `port`
 : The port the SPICE server is listening on for plaintext connections. This
@@ -1539,15 +1541,41 @@ commonly exposed by QEMU virtual machines; the default port is 5900.
   (`tls-port`). This parameter is optional. By default, connections are made
   without encryption.
 
-  Setting `tls` alone does not guarantee an encrypted connection. If only
-  `port` is given, the connection is made in plaintext. If both `port` and
-  `tls-port` are given, the plaintext port is tried first, and TLS is used
-  only if the server requires it. To ensure that the connection is
-  encrypted, set `tls-port` and leave `port` empty.
+  Setting `tls` alone does not guarantee an encrypted connection. The `tls`,
+  `port`, and `tls-port` parameters interact as follows:
+
+  * **Neither port given** — the default port (5900) is used, as a plaintext
+    port if `tls` is "false" or as a TLS port if `tls` is "true".
+  * **Only `port` given** — the connection is made in plaintext on `port`,
+    whether or not `tls` is "true".
+  * **Only `tls-port` given, `tls` is "true"** — the connection is made over
+    TLS on `tls-port`. No plaintext connection is attempted.
+  * **Only `tls-port` given, `tls` is "false"** — `tls-port` is ignored. As no
+    plaintext port is configured either, the connection fails.
+  * **Both ports given, `tls` is "true"** — the plaintext port is tried first,
+    and TLS is used only if the server requires it.
+  * **Both ports given, `tls` is "false"** — the connection is made in
+    plaintext on `port`. `tls-port` is ignored.
+
+  To ensure that the connection is encrypted, set `tls` to "true", set
+  `tls-port`, and leave `port` empty. The TLS certificate verification
+  parameters described below apply only when `tls` is "true".
 
 `proxy`
-: The hostname and port of a SPICE proxy server through which the connection
-  should be routed, in the form `hostname:port`. This parameter is optional.
+: The URI of an HTTP proxy through which the connection should be tunnelled
+  (using HTTP `CONNECT`), such as `http://proxy.example.com:3128`. Both
+  `http://` and `https://` URIs are accepted, with default ports of 3128 and
+  3129 respectively; SOCKS and SSH proxies are not supported. Proxy
+  credentials may be included within the URI, as in
+  `http://user:password@proxy.example.com:3128`. This parameter is optional.
+  If omitted, the proxy specified by the `SPICE_PROXY` environment variable of
+  guacd is used, if any.
+
+  When an `https://` proxy is used, the proxy's certificate is verified
+  against the system's trusted certificate authorities on the guacd host. The
+  `ca-cert`, `ignore-cert`, `cert-subject`, and `pubkey` parameters apply only
+  to the TLS connection with the SPICE server itself and do not affect
+  verification of the proxy.
 
 (spice-authentication)=
 
@@ -1627,8 +1655,9 @@ disable verification with `ignore-cert`.
 `swap-red-blue`
 : If the colors of your display appear wrong (blues appear orange or red,
   etc.), it may be that the SPICE server is sending image data with the red
-  and blue components swapped. If this is the case, set this parameter to
-  "true" to work around the problem. This parameter is optional.
+  and blue components swapped (BGR rather than RGB channel order). If this is
+  the case, set this parameter to "true" to work around the problem. This
+  parameter is optional. By default, colors are not swapped.
 
 `preferred-compression`
 : The preferred image compression algorithm to request from the SPICE server.
@@ -1710,7 +1739,8 @@ disable verification with `ignore-cert`.
 : Whether this connection should be read-only. If set to "true", no input
   will be accepted on the connection at all. Users will only see the desktop
   and whatever other users sharing that same desktop are doing. This
-  parameter is optional.
+  parameter is optional. By default, the connection is not read-only, and
+  input is accepted.
 
 `disable-display-resize`
 : Whether or not Guacamole should refrain from sending display size updates
@@ -1770,6 +1800,19 @@ SPICE clipboard synchronization is bidirectional and supports both plain text
 (UTF-8) and images (PNG, BMP, JPEG, and TIFF), provided the guest is running the
 SPICE guest agent (`spice-vdagent`). Image clipboard requires an image-capable
 Guacamole client; PNG is used as the baseline image format.
+
+:::{note}
+The standard Guacamole web application currently transfers only text
+clipboard data. Image clipboard support is available only to Guacamole clients
+that can send and receive image clipboard data.
+:::
+
+If [graphical session recording](graphical-recording) is enabled and
+`recording-include-clipboard` is set to "true", clipboard transfers in both
+directions are included in the recording, including images. Each recorded
+transfer is annotated with its direction: `guest-to-client` (data copied out of
+the guest) or `client-to-guest` (data pasted into the guest). This allows
+recordings to be audited for clipboard-based data movement.
 
 In addition to the common `disable-copy` and `disable-paste` parameters
 described in [](disable-clipboard), SPICE provides the following
@@ -1920,12 +1963,23 @@ which:
   If file transfer is not enabled, this parameter is ignored.
 
 `file-transfer`
-: If set to "true", in-session file transfer via the SPICE file transfer
-  channel is enabled. This parameter is optional.
+: A legacy parameter retained for backwards compatibility. If set to "true"
+  and `file-transfer-mode` is left blank, it is equivalent to setting
+  `file-transfer-mode` to `drive`. If `file-transfer-mode` is set, this
+  parameter is ignored. This parameter is optional. By default, it is "false".
+
+  The `file-transfer-mode` parameter is preferred, as it also offers the
+  `agent` and `both` modes and states the chosen mode explicitly.
 
 `file-directory`
-: The directory within the SPICE file transfer channel to use for file
-  operations. This parameter is optional.
+: The directory on the Guacamole server to share with the guest and expose
+  through the Guacamole file browser when `file-transfer-mode` is `drive` or
+  `both`. *This parameter does not refer to a directory inside the SPICE
+  guest.* There is no default; if this parameter is omitted, the Guacamole file
+  browser is not made available, though a folder configured with
+  `enable-drive` and `drive-path` is still shared with the guest. When
+  `file-transfer-mode` is `drive` or `both`, this parameter takes precedence
+  over `drive-path`.
 
 `file-transfer-create-folder`
 : If set to "true", and file transfer is enabled, the directory specified by
@@ -1935,8 +1989,11 @@ which:
   and an error will be logged. This parameter is optional.
 
 `file-transfer-ro`
-: If set to "true", file transfer via the SPICE file transfer channel will be
-  read-only. This parameter is optional.
+: If set to "true", the shared folder specified by `file-directory` is
+  presented to the guest as read-only. This does not prevent uploads from the
+  browser through the Guacamole file browser; use `disable-upload` for that.
+  This parameter is optional. By default, it is "false", and the guest may
+  both read and write the shared folder.
 
 `disable-download`
 : If set to "true", downloads from the remote system to the client (browser)
@@ -2818,19 +2875,6 @@ overwrite the existing recording.
   to produce a human-readable interpretation of the keys pressed during the
   session. *This parameter is optional.* If omitted, key events will be not
   included in the recording.
-
-  This parameter only has an effect if graphical recording is enabled. If
-  the `recording-path` is not specified, graphical session recording will be
-  disabled, and this parameter will be ignored.
-
-`recording-include-clipboard`
-: If set to "true", clipboard state changes will be included in the recording,
-  in both directions (data copied out of the guest as well as data pasted into
-  it), including images. Each recorded clipboard transfer is annotated with its
-  direction — `guest-to-client` (data leaving the guest, i.e. the
-  data-exfiltration direction) or `client-to-guest` — so that recordings can be
-  audited for clipboard-based data movement. *This parameter is optional.* If
-  omitted, clipboard events will not be included in the recording.
 
   This parameter only has an effect if graphical recording is enabled. If
   the `recording-path` is not specified, graphical session recording will be
