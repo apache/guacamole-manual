@@ -1524,18 +1524,26 @@ commonly exposed by QEMU virtual machines; the default port is 5900.
 : The hostname or IP address of the SPICE server Guacamole should connect to.
 
 `port`
-: The port the SPICE server is listening on. This parameter is optional. If
-  omitted, the default SPICE port (5900) will be used.
+: The port the SPICE server is listening on for plaintext connections. This
+  parameter is optional. If both `port` and `tls-port` are omitted, the
+  default SPICE port (5900) is used.
 
 `tls-port`
-: The port to use for TLS-encrypted SPICE connections. If specified,
-  Guacamole will attempt to upgrade the connection to TLS after the initial
-  plaintext handshake. This parameter is optional.
+: The port the SPICE server listens on for TLS-encrypted connections. This
+  is only used if `tls` is set to "true". If `tls` is "true" and neither
+  `port` nor `tls-port` is given, the default port (5900) is used as the TLS
+  port. This parameter is optional.
 
 `tls`
-: If set to "true", the connection to the SPICE server will be established
-  over TLS (Transport Layer Security), providing an encrypted channel. This
-  parameter is optional. By default, connections are made without encryption.
+: If set to "true", Guacamole will use the SPICE server's TLS port
+  (`tls-port`). This parameter is optional. By default, connections are made
+  without encryption.
+
+  Setting `tls` alone does not guarantee an encrypted connection. If only
+  `port` is given, the connection is made in plaintext. If both `port` and
+  `tls-port` are given, the plaintext port is tried first, and TLS is used
+  only if the server requires it. To ensure that the connection is
+  encrypted, set `tls-port` and leave `port` empty.
 
 `proxy`
 : The hostname and port of a SPICE proxy server through which the connection
@@ -1565,27 +1573,41 @@ authentication — it is retained mainly for logging and auditing purposes.
 
 #### TLS and certificate settings
 
-When connecting to a SPICE server over TLS, Guacamole can optionally verify
-the server's certificate against a known CA or a pinned public key. If none of
-the verification parameters below are specified, no certificate verification is
-performed.
+When connecting to a SPICE server over TLS, Guacamole verifies the server's
+certificate. By default, the certificate must chain to a trusted CA, and its
+hostname must match the `hostname` parameter. The parameters below change how
+the certificate is verified.
+
+SPICE servers run by QEMU or libvirt usually use a certificate signed by a
+private CA, or a self-signed certificate, neither of which chains to a CA that
+guacd trusts by default. To connect to such a server, provide that CA's
+certificate with `ca-cert`, pin the server's public key with `pubkey`, or
+disable verification with `ignore-cert`.
 
 `ca-cert`
-: The PEM-encoded certificate of the Certificate Authority (CA) that signed
-  the SPICE server's TLS certificate. If provided, the server's certificate
-  will be verified against this CA, and the connection will be rejected if
-  verification fails. This parameter is optional.
+: The path to a PEM file, on the server running guacd, that contains the
+  certificate of the Certificate Authority (CA) that signed the SPICE
+  server's TLS certificate. If provided, this CA is used when the server's
+  certificate chain is verified, and the connection will be rejected if
+  verification fails. It has no effect if `pubkey` is given or `ignore-cert`
+  is "true", since neither of those verifies the chain. This parameter is
+  optional.
 
 `cert-subject`
 : The expected subject string of the SPICE server's TLS certificate. If
   provided, Guacamole will verify that the server's certificate subject
-  matches this value. This parameter is optional.
+  matches this value instead of matching the hostname. The certificate must
+  still chain to a trusted CA. This parameter cannot be combined with
+  `pubkey`: if both are given and `ignore-cert` is not "true", `pubkey` is
+  used, `cert-subject` is ignored, and a warning is logged. This parameter is
+  optional.
 
 `pubkey`
 : The Base64-encoded DER-format public key of the SPICE server, used for
   public-key pinning. If provided, the server's public key is verified
   against this value, and the connection will be rejected if the keys do not
-  match. This parameter is optional.
+  match. A server whose key matches is accepted even if its certificate is
+  self-signed. This parameter is optional.
 
 `ignore-cert`
 : If set to "true", the TLS certificate returned by the server will be
@@ -1718,10 +1740,12 @@ performed.
   | Keyboard layout                | Parameter value        |
   | ------------------------------ | ---------------------- |
   | Brazilian (Portuguese)         | `pt-br-qwerty`         |
+  | Danish                         | `da-dk-qwerty`         |
   | English (UK)                   | `en-gb-qwerty`         |
   | English (US)                   | `en-us-qwerty`         |
   | French                         | `fr-fr-azerty`         |
   | French (Belgian)               | `fr-be-azerty`         |
+  | French (Canadian)              | `fr-ca-qwerty`         |
   | French (Swiss)                 | `fr-ch-qwertz`         |
   | German                         | `de-de-qwertz`         |
   | German (Swiss)                 | `de-ch-qwertz`         |
@@ -1729,6 +1753,7 @@ performed.
   | Italian                        | `it-it-qwerty`         |
   | Japanese                       | `ja-jp-qwerty`         |
   | Norwegian                      | `no-no-qwerty`         |
+  | Polish                         | `pl-pl-qwerty`         |
   | Spanish                        | `es-es-qwerty`         |
   | Spanish (Latin American)       | `es-latam-qwerty`      |
   | Swedish                        | `sv-se-qwerty`         |
@@ -1800,7 +1825,8 @@ PulseAudio or PipeWire inside the guest.
 : If set to "true", audio input support (microphone) will be enabled,
   allowing the user's microphone to be forwarded to the SPICE guest over the
   SPICE audio input channel. By default, audio input support within SPICE is
-  disabled.
+  disabled. Only the connection owner's microphone is forwarded. Users who
+  join a shared connection cannot send audio input.
 
 `disable-audio-opus`
 : If set to "true", the Opus audio codec will be disabled. guacd stops
