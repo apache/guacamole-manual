@@ -270,7 +270,7 @@ next inbound connection.
 | `reverse-connect` | `true` to make guacd listen for an inbound connection instead of dialing out. Only meaningful in network mode; it is ignored for local connections. Defaults to `false`. |
 | `port` | The TCP port guacd listens on. Required. |
 | `bind-address` | The local address guacd binds to. Defaults to `127.0.0.1`, which accepts connections only from the same host. Set it to a specific management-interface address (or `0.0.0.0`/`::` for any interface) to accept connections from other hosts. |
-| `listen-timeout` | How long, in seconds, to wait for an inbound connection before the session fails. Defaults to `60`; a value of `0` waits indefinitely. |
+| `listen-timeout` | How long, in seconds, each listen attempt waits for an inbound connection. When it expires, guacd listens again unless `disable-auto-reconnect` is set, in which case the session ends. Defaults to `60`; a value of `0` waits indefinitely. |
 
 In reverse mode `hostname` is not used and may be omitted - guacd is the
 listener, so there is no remote host to name.

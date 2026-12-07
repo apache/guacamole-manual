@@ -2002,9 +2002,11 @@ These parameters apply when `serial-type` is `network`.
   `network`.*
 
 `timeout`
-: The timeout, in seconds, to wait for the gateway to respond when
-  establishing the connection before giving up and aborting. This parameter
-  is optional. If not specified, the default of 10 seconds is used.
+: The timeout, in seconds, to wait for the gateway to respond to each
+  connection attempt. If an attempt times out, guacd tries again as described
+  in [Automatic reconnection](serial-reconnection), unless
+  `disable-auto-reconnect` is set, in which case the session ends. This
+  parameter is optional. If not specified, the default of 10 seconds is used.
 
 `reverse-connect`
 : Whether guacd should listen for an inbound connection from the device
@@ -2015,9 +2017,10 @@ These parameters apply when `serial-type` is `network`.
 
 `listen-timeout`
 : In reverse mode, how long, in seconds, guacd waits for an inbound
-  connection before the session fails. A value of `0` waits indefinitely.
-  This parameter is optional. If not specified, the default of 60 seconds
-  is used.
+  connection on each attempt. If none arrives in that time, guacd listens
+  again, unless `disable-auto-reconnect` is set, in which case the session
+  ends. A value of `0` waits indefinitely. This parameter is optional. If not
+  specified, the default of 60 seconds is used.
 
 `bind-address`
 : In reverse mode, the local address guacd binds to while listening. This
