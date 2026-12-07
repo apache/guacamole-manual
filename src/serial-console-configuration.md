@@ -345,22 +345,23 @@ line depends on the remote end.
 
 ### DTR and RTS from the browser
 
-Alongside **Send Break**, the web client's serial connection menu provides
-**DTR** and **RTS** toggles, letting you raise or lower those control lines
-on demand while a session is active — useful, for example, to manually
-reset a device that watches DTR, or to unstick flow control that has left
-the device believing it is still being told to pause. Selecting one of
-these menu actions writes `dtr-on`, `dtr-off`, `rts-on`, or `rts-off` to the
-`serial-control` pipe, the same mechanism used by Send Break.
+Alongside **Send Break**, the **Serial Console** section of the Guacamole
+menu provides **DTR On**, **DTR Off**, **RTS On**, and **RTS Off** actions,
+letting you raise or lower those control lines on demand while a session is
+active — useful, for example, to manually reset a device that watches DTR,
+or to unstick flow control that has left the device believing it is still
+being told to pause. Selecting one of these menu actions writes `dtr-on`,
+`dtr-off`, `rts-on`, or `rts-off` to the `serial-control` pipe, the same
+mechanism used by Send Break.
 
-Like Send Break, these toggles require guacd to have direct control of the
+Like Send Break, these actions require guacd to have direct control of the
 line: local mode (via `TIOCMBIS`/`TIOCMBIC`) or network mode with
 `network-protocol` set to `rfc2217`. They have no effect over a `raw` or
 `telnet` network connection.
 
 ### Resetting the device when the session closes
 
-Separately from the live DTR toggle, the `hangup-on-close` connection
+Separately from the live DTR actions, the `hangup-on-close` connection
 parameter (see [](serial-connection-parameters)) controls whether guacd
 drops DTR automatically when the Guacamole session itself closes — a UNIX
 "hangup" (`HUPCL`). It applies only in local mode. Many devices treat a DTR drop as a reset signal, so

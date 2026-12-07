@@ -2115,6 +2115,13 @@ devices, and is normally correct without needing to be specified.
   devices or links that lack flow control and cannot keep up with pasted
   text, such as when pasting a large configuration file.
 
+`read-only`
+: Whether this connection should be read-only. If set to "true", no input
+  will be accepted on the connection at all: keystrokes, pasted text, the
+  [STDIN pipe](stdin-pipe), and the Send Break, DTR, and RTS actions are all
+  ignored. Users will only see the device's output, and whatever other users
+  sharing the same connection are doing. This parameter is optional.
+
 (serial-send-break-param)=
 
 #### Control lines: Break, DTR, and RTS
@@ -2139,7 +2146,7 @@ pipe.
   undisturbed after you disconnect.
 
   `hangup-on-close` applies only in `local` mode, where guacd controls the
-  device directly. The web client's live DTR and RTS toggles work in local
+  device directly. The web client's live DTR and RTS actions work in local
   mode and in network mode with `network-protocol` set to `rfc2217`; they
   have no effect over a `raw` or `telnet` network connection.
 
