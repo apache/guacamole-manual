@@ -455,15 +455,18 @@ The console appears completely silent
 
 ## System-level alternatives: USB/IP
 
-[USB/IP](http://usbip.sourceforge.net/) (`usbip`) can, in principle, export a
-USB-serial adapter from one machine and attach it as a local device
-(`/dev/ttyUSB0`) on another over the network, after which it could be used as
-an ordinary local-mode `device`. This is **not integrated with Guacamole and
-is not recommended** for this purpose: it requires loading the `vhci-hcd`
-kernel module and root privileges on the client, provides no authentication
-or encryption of its own, and reconnection after a network interruption is
-fragile, typically requiring the device to be manually re-attached rather
-than transparently resuming. USB/IP may work if your operating system
-already presents a stable local tty by some other means, but it is
-unsupported for this purpose. [ser2net](serial-network-mode-setup) is the
-recommended method for remote serial console access in production.
+[USB/IP](http://usbip.sourceforge.net/) (`usbip`) can export a USB-serial
+adapter from one machine and attach it as a local device (`/dev/ttyUSB0`) on
+another over the network. Once the device is attached and visible on the
+guacd host, Guacamole can use it like any other local-mode `device`.
+Guacamole itself plays no part in USB/IP: it does not load the required
+kernel modules, connect to the remote USB device, or re-attach it after a
+network interruption. All of that must be set up and maintained on the guacd
+host, outside of Guacamole.
+
+This approach is **not recommended**. It requires loading the `vhci-hcd`
+kernel module and root privileges on the guacd host, provides no
+authentication or encryption of its own, and recovers poorly from network
+interruptions, typically requiring the device to be manually re-attached
+rather than transparently resuming. [ser2net](serial-network-mode-setup) is
+the recommended method for remote serial console access in production.
