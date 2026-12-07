@@ -43,13 +43,13 @@ in the background, showing a brief "reconnecting" banner in the terminal
 while it does so. As soon as the device's console comes back — or the
 gateway accepts a new TCP connection — output resumes in the same window.
 
-This is controlled by the `auto-reconnect` connection parameter (see
-[](serial-connection-parameters)) and is enabled by default. Its main value
-is during a reboot: you can trigger a power cycle, leave the Guacamole
-window open, and watch the entire boot sequence — ROMMON, U-Boot, GRUB, and
-finally the operating system itself — scroll by as the console reappears,
-rather than having to notice the drop and manually reconnect partway through
-boot.
+Automatic reconnection is enabled by default and can be turned off with the
+`disable-auto-reconnect` connection parameter (see
+[](serial-connection-parameters)). Its main value is during a reboot: you
+can trigger a power cycle, leave the Guacamole window open, and watch the
+entire boot sequence — ROMMON, U-Boot, GRUB, and finally the operating system
+itself — scroll by as the console reappears, rather than having to notice the
+drop and manually reconnect partway through boot.
 
 ## Local mode: guacd on the same host as the device
 

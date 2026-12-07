@@ -2028,18 +2028,20 @@ These parameters apply when `serial-type` is `network`.
 
 #### Automatic reconnection
 
-`auto-reconnect`
-: Whether guacd should automatically retry the underlying serial connection
-  if it is lost — a device reboot, a console cable/USB drop, or a ser2net
-  TCP reset — rather than ending the Guacamole session. This parameter is
-  optional. If not specified, `true` is used.
+`disable-auto-reconnect`
+: If set to "true", the Guacamole session ends when the underlying serial
+  connection is lost, or when the initial connection attempt fails. This
+  parameter is optional. By default, guacd keeps the session open and
+  automatically retries the connection whenever it is lost, such as after a
+  device reboot, a console cable or USB drop, or a ser2net TCP reset.
 
   While reconnecting, the terminal and its scrollback are preserved and a
-  brief "reconnecting" banner is shown; guacd retries approximately every 2
-  seconds until the connection succeeds or the session is closed. See
-  [Staying connected through a reboot](serial-auto-reconnect) for why this
-  matters. Set this parameter to `false` to have the session end immediately
-  instead when the underlying connection is lost.
+  brief "reconnecting" banner is shown; guacd waits approximately 2 seconds
+  between attempts and keeps trying until the connection succeeds or the
+  session is closed. The same retry applies if the serial endpoint is
+  unavailable when the session first starts, in which case a "connecting"
+  banner is shown while guacd waits. See [Staying connected through a
+  reboot](serial-auto-reconnect) for why this matters.
 
 (serial-line-settings)=
 
