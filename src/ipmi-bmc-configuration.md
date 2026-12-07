@@ -75,7 +75,7 @@ iDRAC accepts cipher suite **3** or **17**:
 ```xml
 <connection name="Dell iDRAC — SOL">
     <protocol>ipmi</protocol>
-    <param name="hostname">192.168.201.138</param>
+    <param name="hostname">192.0.2.20</param>
     <param name="username">root</param>
     <param name="password">********</param>
     <param name="cipher-suite">3</param>
@@ -110,7 +110,7 @@ instead — IPMI SOL will not be available.
 ```xml
 <connection name="Lenovo XCC — SOL">
     <protocol>ipmi</protocol>
-    <param name="hostname">192.168.1.17</param>
+    <param name="hostname">192.0.2.30</param>
     <param name="username">USERID</param>
     <param name="password">********</param>
     <param name="cipher-suite">17</param>
@@ -143,7 +143,7 @@ Supermicro BMCs frequently need vendor workarounds for reliable RMCP+/SOL; the
 ```xml
 <connection name="Supermicro — SOL">
     <protocol>ipmi</protocol>
-    <param name="hostname">10.2.0.153</param>
+    <param name="hostname">192.0.2.40</param>
     <param name="username">ADMIN</param>
     <param name="password">********</param>
     <param name="cipher-suite">3</param>
@@ -185,18 +185,53 @@ Individual tokens (combine freely, e.g. `supermicro20,nochecksumcheck`):
 
 ## Troubleshooting
 
-`Unable to establish RMCP+ session` / connection times out
-: IPMI-over-LAN is almost certainly **disabled** on the BMC. Enable it (see the
-  vendor sections above).
+Messages that begin with `Unable to establish IPMI SOL session:` end with the
+reason reported by FreeIPMI's libipmiconsole. The common reasons are listed
+below. They appear in the guacd log, and in the error shown to the user.
 
-`invalid authentication algorithm`
+`Unable to establish IPMI SOL session: connection timeout`
+: The BMC did not answer. Check the `hostname` and that UDP port 623 is
+  reachable. If it is, IPMI-over-LAN is probably **disabled** on the BMC; enable
+  it (see the vendor sections above). The wait is limited by the `timeout`
+  parameter.
+
+`Unable to establish IPMI SOL session: session timeout`
+: The session was started but the BMC stopped answering. The `timeout` parameter
+  also applies to a session that is already established: if the BMC stops
+  responding for that long, the connection is closed.
+
+`Unable to establish IPMI SOL session: cipher suite id unavailable`
 : The BMC does not support the chosen `cipher-suite`. Try `17` (Lenovo XCC, HPE
   iLO high-security) or `3` (older Supermicro/Dell).
 
-`IPMI connection aborted: cipher suite N does not provide confidentiality`
-: The BMC only offers non-encrypting suites and `encryption-policy` is
-  `required`. Use an encrypting suite (3 or 17), or, only on a trusted isolated
-  network, set `encryption-policy=preferred` (warns) or `none` (allows).
+`Unable to establish IPMI SOL session: username invalid` / `password invalid`
+: The BMC rejected the credentials. Check the username and password, and the
+  `k-g` value if the BMC requires a K_g key.
+
+`Unable to establish IPMI SOL session: privilege level insufficient`
+: The BMC account does not have the requested `privilege-level`, or the BMC
+  requires a higher level for SOL. Set `privilege-level` to `admin` and check the
+  account's privilege on the BMC.
+
+`Unable to establish IPMI SOL session: SOL unavailable`
+: SOL is disabled on the BMC, or the account is not allowed to use it.
+
+`Cipher suite N does not provide confidentiality (payload encryption), but the encryption policy requires it.`
+: The `cipher-suite` does not encrypt and `encryption-policy` is `required`. The
+  full message continues with `Refusing to connect.` Use an encrypting suite (3
+  or 17), or, only on a trusted isolated network, set
+  `encryption-policy=preferred` (warns) or `none` (allows).
+
+`Unable to open IPMI session for chassis command:`
+: A power, boot, status, identify, or event log action could not open its
+  management session with the BMC. The text after the colon is the reason from
+  FreeIPMI. This is logged by guacd, and does not close the console. If it is a
+  timeout on a slow BMC, increase `chassis-timeout`.
+
+Console closes on its own while connected
+: The SOL session was lost. The BMC stopped answering for longer than `timeout`,
+  or another SOL console was opened to the same BMC and took over the session.
+  Guacamole closes the connection and logs the reason reported by the BMC.
 
 Session establishes but no output appears
 : The BMC's SOL payload is not enabled, or BIOS/OS serial console redirection
