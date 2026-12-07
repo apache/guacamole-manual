@@ -1620,6 +1620,15 @@ disable verification with `ignore-cert`.
   fails. It has no effect if `pubkey` is given or `ignore-cert` is "true",
   since neither of those verifies the chain. This parameter is optional.
 
+  If `ca-cert` is omitted, the server's certificate is verified against the
+  default OpenSSL trust store of the guacd host. A private CA can therefore
+  also be trusted by installing it into that trust store, or by pointing guacd
+  at a CA bundle with the `SSL_CERT_FILE` or `SSL_CERT_DIR` environment
+  variables. This suits CAs shared by many connections, and bundles too large
+  to store as a connection parameter. If `ca-cert` is provided, only the
+  certificates it contains are trusted, and the default trust store is not
+  used.
+
 `cert-subject`
 : The expected subject string of the SPICE server's TLS certificate. If
   provided, Guacamole will verify that the server's certificate subject
