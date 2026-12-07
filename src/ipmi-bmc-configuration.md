@@ -198,7 +198,8 @@ below. They appear in the guacd log, and in the error shown to the user.
 `Unable to establish IPMI SOL session: session timeout`
 : The session was started but the BMC stopped answering. The `timeout` parameter
   also applies to a session that is already established: if the BMC stops
-  responding for that long, the connection is closed.
+  responding for that long, the connection is closed with `IPMI SOL session
+  lost: session timeout`.
 
 `Unable to establish IPMI SOL session: cipher suite id unavailable`
 : The BMC does not support the chosen `cipher-suite`. Try `17` (Lenovo XCC, HPE
@@ -218,8 +219,10 @@ below. They appear in the guacd log, and in the error shown to the user.
 
 `Cipher suite N does not provide confidentiality (payload encryption), but the encryption policy requires it.`
 : The `cipher-suite` does not encrypt and `encryption-policy` is `required`. The
-  full message continues with `Refusing to connect.` Use an encrypting suite (3
-  or 17), or, only on a trusted isolated network, set
+  connection is refused while its parameters are parsed, before the BMC is
+  contacted. The full message continues with `Refusing to connect. Select an
+  encrypting cipher suite (e.g. 3 or 17) or relax the encryption policy.` Use an
+  encrypting suite (3 or 17), or, only on a trusted isolated network, set
   `encryption-policy=preferred` (warns) or `none` (allows).
 
 `Unable to open IPMI session for chassis command:`
@@ -228,10 +231,14 @@ below. They appear in the guacd log, and in the error shown to the user.
   FreeIPMI. This is logged by guacd, and does not close the console. If it is a
   timeout on a slow BMC, increase `chassis-timeout`.
 
-Console closes on its own while connected
+Console closes on its own while connected (`IPMI SOL session lost: <reason>`)
 : The SOL session was lost. The BMC stopped answering for longer than `timeout`,
   or another SOL console was opened to the same BMC and took over the session.
-  Guacamole closes the connection and logs the reason reported by the BMC.
+  Guacamole closes the connection with this error and the reason reported by
+  libipmiconsole. Some BMCs (verified on a Supermicro) do not send a deactivation
+  to the console that was displaced. When another client activates SOL on such a
+  BMC, the first connection shows `session timeout` only after the `timeout`
+  period has passed, not immediately.
 
 Session establishes but no output appears
 : The BMC's SOL payload is not enabled, or BIOS/OS serial console redirection
