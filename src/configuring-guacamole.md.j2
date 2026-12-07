@@ -1897,7 +1897,7 @@ the network between guacd and the telnet server is trusted.
 ### Serial
 
 Guacamole's `serial` protocol provides browser-based access to a device's
-asynchronous serial console — the local management port found on network
+asynchronous serial console - the local management port found on network
 switches, routers, firewalls, PDUs, and similar equipment. As with SSH and
 telnet, Guacamole's serial support emulates a terminal on the server side
 which renders to the Guacamole client's display, so the full set of terminal
@@ -2053,8 +2053,8 @@ mode they are only applied to the remote line if `network-protocol` is
 `rfc2217`; with `raw`, the gateway's own configured line settings are used
 instead, and these parameters have no effect on the remote device.
 
-The default of 9600 baud, 8 data bits, 1 stop bit, no parity — commonly
-written "9600 8N1" — is the standard console setting for the vast majority
+The default of 9600 baud, 8 data bits, 1 stop bit, no parity - commonly
+written "9600 8N1" - is the standard console setting for the vast majority
 of network equipment, including Cisco, Juniper, Arista, Fortinet, and APC
 devices, and is normally correct without needing to be specified.
 
@@ -2080,8 +2080,8 @@ devices, and is normally correct without needing to be specified.
   specified, the default of `none` is used.
 
   Enabling flow control, if supported by the device, can prevent dropped
-  characters when a large amount of text — such as a pasted configuration
-  file — is sent to the device faster than it can process it. See also
+  characters when a large amount of text - such as a pasted configuration
+  file - is sent to the device faster than it can process it. See also
   `paste-delay`, below.
 
 (serial-input-handling)=
@@ -2096,7 +2096,7 @@ devices, and is normally correct without needing to be specified.
 
   If a pasted device configuration appears to do nothing, or lines appear
   duplicated or skipped, the device's console likely expects a different
-  terminator than the one configured — try `lf` or `crlf`.
+  terminator than the one configured - try `lf` or `crlf`.
 
 `local-echo`
 : Whether characters typed into the terminal are echoed locally by
@@ -2158,8 +2158,8 @@ pipe.
 
 The serial protocol renders output using the same terminal emulator as the SSH,
 telnet, and Kubernetes protocols, and accepts the same [terminal display
-settings](terminal-display-settings) — `color-scheme`, `font-name`, `font-size`,
-and `scrollback` — plus:
+settings](terminal-display-settings) - `color-scheme`, `font-name`, `font-size`,
+and `scrollback` - plus:
 
 `backspace`
 : The ASCII code to send when the backspace key is pressed. This parameter is
@@ -2173,7 +2173,7 @@ and `scrollback` — plus:
   for special keys. This parameter is optional. If not specified, `linux` is
   used.
 
-Because guacd — not the browser — rasterizes the terminal, **`font-name` must
+Because guacd - not the browser - rasterizes the terminal, **`font-name` must
 name a font that is installed on the guacd host**. The value is resolved by
 fontconfig on the server (verify with, for example, `fc-match "DejaVu Sans
 Mono"`), and an unrecognized name silently falls back to the default. That

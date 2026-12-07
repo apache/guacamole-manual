@@ -1,7 +1,7 @@
 # Configuring Serial Console Access
 
 Guacamole's `serial` protocol gives you browser-based access to a device's
-asynchronous serial console — the local management port found on network
+asynchronous serial console - the local management port found on network
 switches, routers, firewalls, PDUs, and similar equipment. As with SSH and
 telnet, Guacamole emulates a terminal on the server side and renders it to
 the browser, so color schemes, fonts, session recording, typescripts, and
@@ -24,7 +24,7 @@ settings, see [](serial-connection-parameters) in the configuration chapter.
 
 :::{important}
 Guacamole defaults to **9600 baud, 8 data bits, 1 stop bit, no parity, no
-flow control** — commonly written "9600 8N1" — which is the standard console
+flow control** - commonly written "9600 8N1" - which is the standard console
 setting used by the vast majority of network equipment, including Cisco,
 Juniper, Arista, Fortinet, and APC devices. In most cases you will not need
 to change the serial line settings at all.
@@ -34,21 +34,21 @@ to change the serial line settings at all.
 
 ## Staying connected through a reboot: automatic reconnection
 
-Rebooting the attached device — or, in network mode, a ser2net TCP reset —
+Rebooting the attached device - or, in network mode, a ser2net TCP reset -
 normally drops the underlying serial connection out from under guacd. By
 default, Guacamole does **not** treat this as a fatal error: the Guacamole
 session stays open, the terminal and its scrollback are preserved exactly as
 they were, and guacd quietly retries the connection roughly every 2 seconds
 in the background, showing a brief "reconnecting" banner in the terminal
-while it does so. As soon as the device's console comes back — or the
-gateway accepts a new TCP connection — output resumes in the same window.
+while it does so. As soon as the device's console comes back - or the
+gateway accepts a new TCP connection - output resumes in the same window.
 
 Automatic reconnection is enabled by default and can be turned off with the
 `disable-auto-reconnect` connection parameter (see
 [](serial-connection-parameters)). Its main value is during a reboot: you
 can trigger a power cycle, leave the Guacamole window open, and watch the
-entire boot sequence — ROMMON, U-Boot, GRUB, and finally the operating system
-itself — scroll by as the console reappears, rather than having to notice the
+entire boot sequence - ROMMON, U-Boot, GRUB, and finally the operating system
+itself - scroll by as the console reappears, rather than having to notice the
 drop and manually reconnect partway through boot.
 
 ## Local mode: guacd on the same host as the device
@@ -104,7 +104,7 @@ Reload udev with `sudo udevadm control --reload-rules && sudo udevadm trigger`.
 
 Linux assigns `/dev/ttyUSB*` and `/dev/ttyACM*` names in enumeration order,
 which can change across reboots or when adapters are plugged in a different
-order or a different port — silently pointing a connection at the wrong
+order or a different port - silently pointing a connection at the wrong
 device. Wherever possible, use the stable, udev-generated symlinks under
 `/dev/serial/by-id/` instead:
 
@@ -176,7 +176,7 @@ gateway is framed:
   supports it.
 
 `telnet`
-: Base Telnet framing ([RFC 854](https://www.rfc-editor.org/rfc/rfc854)) —
+: Base Telnet framing ([RFC 854](https://www.rfc-editor.org/rfc/rfc854)) -
   the same in-band IAC escaping as `rfc2217` but **without** the COM Port
   Control option, so the serial line settings are not negotiated (they are
   informational, as with `raw`). Use it for endpoints that speak plain Telnet
@@ -239,7 +239,7 @@ Corresponding Guacamole connection parameters:
 
 :::{warning}
 ser2net endpoints, whether `raw` or `rfc2217`, are typically **unauthenticated
-and unencrypted** — anyone who can reach the TCP port can read and write the
+and unencrypted** - anyone who can reach the TCP port can read and write the
 serial console, including any credentials typed at a device's login prompt.
 Do not expose ser2net directly to an untrusted network. Bind it to a
 dedicated management network, or place it behind an SSH tunnel, `stunnel`,
@@ -251,7 +251,7 @@ or VPN, and restrict access with firewall rules.
 ## Reverse mode: letting the device connect to guacd
 
 In the network mode described above, guacd is the TCP client: it dials out to
-a gateway that is already listening. Some environments invert this — the
+a gateway that is already listening. Some environments invert this - the
 device or hypervisor is configured to *dial out* to a collector, and nothing is
 listening for guacd to connect to. Common examples are QEMU/KVM and VMware
 virtual serial ports pointed at a remote host, and console servers configured
@@ -262,7 +262,7 @@ and waits for the device to connect to it**, rather than dialing out. The first
 inbound connection is accepted and bridged to the terminal exactly as an
 ordinary network connection: `network-protocol` (`raw`, `rfc2217`, or
 `telnet`) still selects the framing, and the automatic reconnection behavior
-described above still applies — on disconnect, guacd resumes listening for the
+described above still applies - on disconnect, guacd resumes listening for the
 next inbound connection.
 
 | Parameter | Description |
@@ -272,7 +272,7 @@ next inbound connection.
 | `bind-address` | The local address guacd binds to. Defaults to `127.0.0.1`, which accepts connections only from the same host. Set it to a specific management-interface address (or `0.0.0.0`/`::` for any interface) to accept connections from other hosts. |
 | `listen-timeout` | How long, in seconds, to wait for an inbound connection before the session fails. Defaults to `60`; a value of `0` waits indefinitely. |
 
-In reverse mode `hostname` is not used and may be omitted — guacd is the
+In reverse mode `hostname` is not used and may be omitted - guacd is the
 listener, so there is no remote host to name.
 
 ### Example: a QEMU virtual serial port
@@ -305,8 +305,8 @@ Open the connection in Guacamole first, so guacd begins listening, then start
 connects.
 
 :::{warning}
-A reverse-mode listener accepts whichever endpoint connects to it first, and —
-like ser2net — the connection is unauthenticated and unencrypted. Keep the
+A reverse-mode listener accepts whichever endpoint connects to it first, and -
+like ser2net - the connection is unauthenticated and unencrypted. Keep the
 default `127.0.0.1` bind address unless you specifically need a remote device to
 connect; when you do, bind to a dedicated management interface and restrict
 access with firewall rules. Anyone who can reach the port can drive the console
@@ -324,7 +324,7 @@ apply automatically.
 
 ### Sending a Break signal
 
-A serial Break is a sustained line condition — not a character — held for a
+A serial Break is a sustained line condition - not a character - held for a
 brief period. Many devices watch for it during boot in order to interrupt
 the normal boot sequence and enter a recovery or diagnostic mode: it drops
 Cisco devices into ROMMON for password recovery, interrupts U-Boot on
@@ -339,8 +339,8 @@ parameter (500 ms by default).
 Break delivery requires guacd to have direct control of the line: it works
 in local mode, and in network mode when `network-protocol` is `rfc2217`. A
 `raw` network connection is a plain byte stream with no channel for
-out-of-band signals, so **Send Break has no effect over a `raw` connection**
-— use `rfc2217` if you need it. Over a `telnet` connection, guacd sends the
+out-of-band signals, so **Send Break has no effect over a `raw` connection**;
+use `rfc2217` if you need it. Over a `telnet` connection, guacd sends the
 Telnet `BRK` command instead; whether that produces a Break on the serial
 line depends on the remote end.
 
@@ -349,7 +349,7 @@ line depends on the remote end.
 Alongside **Send Break**, the **Serial Console** section of the Guacamole
 menu provides **DTR On**, **DTR Off**, **RTS On**, and **RTS Off** actions,
 letting you raise or lower those control lines on demand while a session is
-active — useful, for example, to manually reset a device that watches DTR,
+active - useful, for example, to manually reset a device that watches DTR,
 or to unstick flow control that has left the device believing it is still
 being told to pause. Selecting one of these menu actions writes `dtr-on`,
 `dtr-off`, `rts-on`, or `rts-off` to the `serial-control` pipe, the same
@@ -364,7 +364,7 @@ line: local mode (via `TIOCMBIS`/`TIOCMBIC`) or network mode with
 
 Separately from the live DTR actions, the `hangup-on-close` connection
 parameter (see [](serial-connection-parameters)) controls whether guacd
-drops DTR automatically when the Guacamole session itself closes — a UNIX
+drops DTR automatically when the Guacamole session itself closes - a UNIX
 "hangup" (`HUPCL`). It applies only in local mode. Many devices treat a DTR
 drop as a reset signal, so enabling this parameter causes disconnecting from
 Guacamole to reset the attached device. It is disabled by default, so that
@@ -376,8 +376,8 @@ closing the browser tab does not disturb whatever the device is doing.
 
 ### The connection status banner
 
-Each time a serial session connects — including after an automatic
-reconnect (see [](serial-auto-reconnect)) — the terminal prints a one-line
+Each time a serial session connects - including after an automatic
+reconnect (see [](serial-auto-reconnect)) - the terminal prints a one-line
 status banner describing the endpoint and line settings currently in use
 (for example, an rfc2217 gateway at `9600 8N1`), along with a reminder to
 press Enter if the console appears blank. Before assuming a device is
@@ -396,7 +396,7 @@ serial connection is established or dropped:
   resets it after accepting, is reported distinctly from a timeout.
 
 If two Guacamole connections (or a Guacamole connection and something else)
-both need the same port, guacd does not attempt to forcibly take it over —
+both need the same port, guacd does not attempt to forcibly take it over -
 in local mode it simply reports the device as busy. Forcibly stealing a busy
 *network*-mode port from a previous session is a policy decision made by the
 gateway, not by guacd; with ser2net, this is the `kickolduser` option shown
@@ -407,19 +407,19 @@ previous session when a new client connects.
 
 Permission denied opening the device
 : guacd's user is not a member of the device's owning group. See
-  [](serial-device-permissions) above — add the user to `dialout`/`uucp` and
+  [](serial-device-permissions) above - add the user to `dialout`/`uucp` and
   restart guacd.
 
 Blank terminal, and guacd logs `Unable to get font "monospace"`
 : The guacd host has no usable font installed, so the terminal emulator cannot
   render any output. Install `fontconfig` and a monospace font on the guacd
-  host — for example `dejavu-fonts` (or `fonts-dejavu-core` on Debian/Ubuntu) —
+  host - for example `dejavu-fonts` (or `fonts-dejavu-core` on Debian/Ubuntu) -
   then reconnect. See [](serial-display-settings) for the `font-name` parameter
   and how fonts are resolved on the server.
 
 Garbage / mojibake output
 : The configured serial line settings don't match the device. This is
-  almost always a baud rate mismatch — 9600 and 115200 are the two most
+  almost always a baud rate mismatch - 9600 and 115200 are the two most
   common console speeds, and connecting at the wrong one produces a screen
   full of unreadable characters rather than a clean error. Check the
   device's documentation for its console port speed and set `baud-rate`
@@ -442,13 +442,13 @@ Pasted configuration does nothing, or lines are duplicated or skipped
 
 Typed characters appear doubled
 : `local-echo` is enabled against a device that already echoes what you
-  type, so each character is shown twice — once by Guacamole, once by the
+  type, so each character is shown twice - once by Guacamole, once by the
   device. Disable `local-echo`. Conversely, if you are typing "blind", with
   nothing appearing until you press Enter, the device does *not* echo, and
   enabling `local-echo` will fix it.
 
 The console appears completely silent
-: Serial consoles do not announce themselves — unlike SSH or telnet, nothing
+: Serial consoles do not announce themselves - unlike SSH or telnet, nothing
   is sent until the device has something to say, and console output is
   often line-buffered or won't redraw until the terminal is "woken up".
   Press **Enter** a few times after connecting to activate the console and
