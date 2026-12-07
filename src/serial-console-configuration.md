@@ -167,12 +167,13 @@ gateway is framed:
   [Send Break](serial-send-break)**.
 
 `rfc2217`
-: The Telnet COM Port Control option ([RFC 2217](https://www.rfc-editor.org/rfc/rfc2217)),
-  which multiplexes the serial data with an in-band control channel. This
-  allows Guacamole to remotely negotiate the serial line settings (baud
-  rate, data bits, stop bits, parity, flow control) with the gateway, and to
-  deliver a **Send Break** signal to the device. Prefer `rfc2217` whenever
-  the gateway supports it.
+: The Telnet COM Port Control option
+  ([RFC 2217](https://www.rfc-editor.org/rfc/rfc2217)), which multiplexes the
+  serial data with an in-band control channel. This allows Guacamole to
+  remotely negotiate the serial line settings (baud rate, data bits, stop
+  bits, parity, flow control) with the gateway, and to deliver a **Send
+  Break** signal to the device. Prefer `rfc2217` whenever the gateway
+  supports it.
 
 `telnet`
 : Base Telnet framing ([RFC 854](https://www.rfc-editor.org/rfc/rfc854)) —
@@ -364,10 +365,10 @@ line: local mode (via `TIOCMBIS`/`TIOCMBIC`) or network mode with
 Separately from the live DTR actions, the `hangup-on-close` connection
 parameter (see [](serial-connection-parameters)) controls whether guacd
 drops DTR automatically when the Guacamole session itself closes — a UNIX
-"hangup" (`HUPCL`). It applies only in local mode. Many devices treat a DTR drop as a reset signal, so
-enabling this parameter causes disconnecting from Guacamole to reset the
-attached device. It is disabled by default, so that closing the browser tab
-does not disturb whatever the device is doing.
+"hangup" (`HUPCL`). It applies only in local mode. Many devices treat a DTR
+drop as a reset signal, so enabling this parameter causes disconnecting from
+Guacamole to reset the attached device. It is disabled by default, so that
+closing the browser tab does not disturb whatever the device is doing.
 
 ## Diagnosing connection problems
 
