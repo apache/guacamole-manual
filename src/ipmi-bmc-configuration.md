@@ -194,7 +194,8 @@ below. They appear in the guacd log, and in the error shown to the user.
   The reason comes from the system resolver, for example `Name or service not
   known`. If it is `no answer within N seconds`, the DNS server did not reply
   within the `timeout` parameter. Check the name and the DNS configuration of
-  the guacd host, or use the BMC's IP address instead.
+  the guacd host, or use the BMC's IP address instead. If a name resolves to
+  both IPv4 and IPv6 addresses, the IPv4 address is used.
 
 `Unable to establish IPMI SOL session: connection timeout`
 : The BMC did not answer. Check the `hostname` and that UDP port 623 is
