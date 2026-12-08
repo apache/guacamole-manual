@@ -189,6 +189,13 @@ Messages that begin with `Unable to establish IPMI SOL session:` end with the
 reason reported by FreeIPMI's libipmiconsole. The common reasons are listed
 below. They appear in the guacd log, and in the error shown to the user.
 
+`Unable to resolve hostname "NAME": <reason>`
+: guacd could not look up the `hostname`, so no IPMI session was started.
+  The reason comes from the system resolver, for example `Name or service not
+  known`. If it is `no answer within N seconds`, the DNS server did not reply
+  within the `timeout` parameter. Check the name and the DNS configuration of
+  the guacd host, or use the BMC's IP address instead.
+
 `Unable to establish IPMI SOL session: connection timeout`
 : The BMC did not answer. Check the `hostname` and that UDP port 623 is
   reachable. If it is, IPMI-over-LAN is probably **disabled** on the BMC; enable
