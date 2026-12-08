@@ -3177,8 +3177,8 @@ below.
 
 `boot-device`
 : A boot device override to apply before any `power-on-connect` action: `none`,
-  `pxe`, `disk` (or `hd`), `cdrom` (or `cd`), or `bios` (or `setup`, to enter
-  the firmware setup utility). This parameter is optional and defaults to
+  `pxe`, `disk`, `cdrom`, or `bios` (to enter the firmware setup utility).
+  This parameter is optional and defaults to
   `none`, leaving the BMC's configured boot order unchanged; an empty value
   means the same. The value is applied when the connection is established. It
   can also be changed while connected, from the built-in connection menu (see
@@ -3229,6 +3229,18 @@ below.
   used. Valid values are 1 through 65535; any other value is replaced by the
   default and a warning is logged.
 
+`status-interval`
+: How often, in seconds, guacd reads the chassis power state while no other
+  chassis operation is running, so that the power state shown stays current
+  even when the machine is powered on or off by other means. This parameter is
+  optional. If not specified, the default of 30 seconds is used. A value of 0
+  disables these periodic reads; the power state is then read only when the
+  console connects, after power actions, and when refresh status is used.
+  Valid values are 0 and 5 through 3600; any other value is replaced by the
+  default and a warning is logged. Each read opens a brief management session
+  with the BMC. A read never delays an action requested by a user: an action
+  requested during a read is accepted and runs right after it.
+
 `disable-power-control`
 : If set to "true", users of the connection cannot request chassis actions or
   change the boot device. They still see the console and the status display.
@@ -3249,12 +3261,28 @@ part of the terminal: there is no key sequence to open it, and all console
 output continues to reach the terminal while it is in use.
 
 The panel shows the chassis power state (on, off, or unknown) and whether the SOL
-console is connected, connecting, or disconnected. The panel does not poll the
-BMC: guacd sends the power state once the console is connected, after any
-connect-time actions, and again after each action that changes it. The refresh
-status button reads it on demand. The same power and console state is also
-shown in the corner of the connection (or in the header of its tile, when
-several connections are shown at once). Users who may control the chassis also
+console is connected, connecting, or disconnected. The power state always comes
+from guacd, which reads it from the BMC when the console connects, every
+`status-interval` seconds, and when the refresh status button is used; it is
+never assumed from the actions sent. The panel also shows when the power state
+was last read successfully ("Checked"). If guacd cannot read it, it is shown as
+unknown, and the same happens if no successful read has been reported for three
+times `status-interval` (unless `status-interval` is 0).
+
+After a power action is accepted by the BMC, the power state is shown in grey
+as in progress ("Power Cycling...", "Powering Off...", "Shutting Down...", and
+so on) while guacd reads the power state again after 1, 2, 4 and then every 8
+seconds, until the state the action should lead to is read: on for power on,
+power cycle and hard reset, and off for power off and soft shutdown. A power
+cycle is therefore never shown as off while the machine passes through that
+state. If that state is not reached within 30 seconds (180 seconds for a soft
+shutdown, as the operating system may take minutes to shut down), the state
+last read is shown, and the periodic reads continue. A diagnostic interrupt is
+not expected to change the power state, which is read once two seconds later.
+Other actions can still be used while this happens.
+
+The same power and console state is also shown in the corner of the connection
+(or in the header of its tile, when several connections are shown at once). Users who may control the chassis also
 see buttons for these actions, grouped under "Power" and "Utilities":
 
 * power on, soft shutdown (which asks the operating system to shut down), power
@@ -3361,15 +3389,30 @@ line ending in a line feed (`\n`).
   ```
   version 1
   access control|read-only|no-power
+  status-interval <seconds>
   power on|off|unknown
+  power pending <action>
+  checked <age>
   sol connected|connecting|disconnected
   identify <seconds>
   result <id|-> ok|busy|denied|error <text>
   ```
 
   `access` is sent once when the user joins. Clients should offer action buttons
-  only for `control`. `power` and `sol` are sent when the state changes, and
-  the current values are sent when a user joins. `identify` is the current
+  only for `control`. `status-interval` is also sent once when the user joins,
+  and is the connection's `status-interval` (0 if periodic reads are disabled).
+  `power` and `sol` are sent when the state changes, and the current values are
+  sent when a user joins. `power pending <action>` replaces the power state
+  while guacd follows the effect of a power action, where `<action>` is the
+  name of the power action as sent on `ipmi-control` (for example
+  `power pending power-cycle`); it ends with the next `power` line, which
+  carries the state the action settled on. `power unknown` means the last read
+  failed. `checked` is sent after every successful read of the power state,
+  whether or not the state changed, with the number of seconds since that read:
+  0 when it has just happened, or the age of the last read when a user joins
+  (not sent if there has been no successful read yet). A client can consider
+  the power state stale if no `checked` line arrives for a few status
+  intervals; the Guacamole web application shows it as unknown after three. `identify` is the current
   `identify-interval`. A `result` line answers the request with the same `id`,
   followed by a human-readable description. The `id` is `-` when the result is
   not for a request sent through `ipmi-control`, such as a boot device change
