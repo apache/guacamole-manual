@@ -3220,9 +3220,8 @@ below.
   15 seconds is used. Valid values are 0 through 255; a value of 0 turns the
   identify LED off. Any other value is replaced by the default and a warning is
   logged. It can be changed while connected from the connection menu by any
-  user who did not join with `read-only`, including users with
-  `disable-power-control`; the new value applies to every user of the
-  connection.
+  user who did not join with `read-only` or `disable-power-control`; the new
+  value applies to every user of the connection.
 
 `sel-max-entries`
 : The maximum number of System Event Log (SEL) entries included in an event log
@@ -3235,9 +3234,9 @@ below.
   change the boot device. They still see the console and the status display.
   This parameter is optional and defaults to `false`. It is also available in
   sharing profiles, so a shared view can be made observe-only for power control
-  while the shared user still has keyboard access to the console. Boot device
-  changes from the connection menu are ignored for such users, and the menu
-  shows the current setting again. See
+  while the shared user still has keyboard access to the console. The boot
+  device and identify settings are not offered to such users in the connection
+  menu, and guacd refuses changes to them. See
   [](ipmi-authorization).
 
 (ipmi-control-panel)=
@@ -3253,21 +3252,24 @@ The panel shows the chassis power state (on, off, or unknown) and whether the SO
 console is connected, connecting, or disconnected. The panel does not poll the
 BMC: guacd sends the power state once the console is connected, after any
 connect-time actions, and again after each action that changes it. The refresh
-status button reads it on demand. Users who may control the
-chassis also see buttons for these actions:
+status button reads it on demand. The same power and console state is also
+shown in the corner of the connection (or in the header of its tile, when
+several connections are shown at once). Users who may control the chassis also
+see buttons for these actions, grouped under "Power" and "Utilities":
 
-* power on, power off, power cycle, and hard reset;
-* soft shutdown, which asks the operating system to shut down;
-* diagnostic interrupt (NMI);
+* power on, soft shutdown (which asks the operating system to shut down), power
+  cycle, hard reset, power off, and diagnostic interrupt ("Send NMI");
 * identify, which lights the chassis identify LED for `identify-interval`
-  seconds;
-* refresh status;
+  seconds (the button shows the duration, and turns the LED off when it is 0);
 * send a serial break;
-* download the event log.
+* download the System Event Log;
+* refresh status.
 
-Power off, soft shutdown, power cycle, hard reset, and diagnostic interrupt ask
-for confirmation before they are sent. The result of each action is shown in the
-panel.
+Soft shutdown, power cycle, hard reset, power off, and diagnostic interrupt are
+shown as disruptive actions, and ask for confirmation naming the connection
+before they are sent. The result of each action is shown in the panel until it
+is dismissed or replaced by the next one. Users who joined with `read-only` or
+`disable-power-control` see a short note explaining why there are no buttons.
 
 The event log button downloads the System Event Log as a text file named
 `sel-<hostname>-<YYYYmmdd>-<HHMMSS>.txt`, with one line per entry and at most
@@ -3278,13 +3280,16 @@ is still running.
 
 The boot device settings (`boot-device` and `boot-device-persistent`) are also
 available in the built-in connection menu of the Guacamole web application, in
-the same way as the terminal settings. Changing `boot-device` there applies the
-override when the menu closes, and choosing no override clears an existing one.
+the same way as the terminal settings, together with `identify-interval`, just
+above the control panel. Changing `boot-device` there applies the override when
+the menu closes, and choosing no override clears an existing one. Using one of
+the panel's buttons first sends any settings changed in the menu, so the action
+uses them; if the boot device was changed, the action is sent once guacd reports
+the override as applied, and is not sent at all if applying it fails.
 The persistence setting is stored and used the next time the device is changed;
 if both are changed at once, the new persistence applies to the new device. A
-change that guacd refuses (an invalid value, a busy BMC, or a user with
-`disable-power-control`) is not applied, and the menu shows the setting
-actually in effect.
+change that guacd refuses (an invalid value or a busy BMC) is not applied, and
+the menu shows the setting actually in effect.
 
 Each action opens a brief management session with the BMC, which can take a few
 seconds to establish. The actions run in the background, so the serial console
@@ -3304,7 +3309,8 @@ including users who join through a sharing profile, unless
 `disable-power-control` is set for that user's connection or sharing profile.
 Users who join with `read-only` cannot send actions, but they still see the
 status display. Users with `disable-power-control` also see the status display
-but get no action buttons.
+but get no action buttons, and are not offered the boot device and identify
+settings.
 
 Every action that is carried out is logged by guacd at the INFO level, in the
 form `User "<name>" requested <action>: succeeded.`, where the result is
