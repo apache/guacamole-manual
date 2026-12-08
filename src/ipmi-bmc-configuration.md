@@ -209,6 +209,11 @@ below. They appear in the guacd log, and in the error shown to the user.
 : The BMC rejected the credentials. Check the username and password, and the
   `k-g` value if the BMC requires a K_g key.
 
+`Hexadecimal K_g key must have an even, non-zero number of digits.` / `K_g key contains an invalid hexadecimal digit.` / `K_g key exceeds the IPMI maximum of 20 bytes.`
+: The `k-g` value is not a valid key, so the connection is refused before
+  contacting the BMC. Correct the value, or leave it blank if the BMC does not
+  use a K_g key.
+
 `Unable to establish IPMI SOL session: privilege level insufficient`
 : The BMC account does not have the requested `privilege-level`, or the BMC
   requires a higher level for SOL. Set `privilege-level` to `admin` and check the

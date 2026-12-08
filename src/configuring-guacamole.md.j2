@@ -3077,6 +3077,10 @@ connect otherwise.
   passphrase, or, to supply a binary key (which may contain NUL bytes), as a
   hexadecimal string prefixed with `0x` (for example, `0xA1B2C3...`). If not
   specified, the password is used as the BMC key, per the IPMI specification.
+  A value that is not a valid key (a hexadecimal string with an odd number of
+  digits or a character that is not a hexadecimal digit, or a key longer than
+  the IPMI maximum of 20 bytes) is rejected and the connection fails, rather
+  than connecting without the configured key.
 
 `privilege-level`
 : The IPMI privilege level to request for the session: `user`, `operator`, or
@@ -3176,9 +3180,14 @@ below.
   means the same. The value is applied when the connection is established. It
   can also be changed while connected, from the built-in connection menu (see
   [](ipmi-control-panel)); selecting a device there applies the override, and
-  `none` (an empty value) applies nothing. The outcome is reported to every user
-  on the status channel as a `result -` line, for example "Boot device override
-  applied.", or a `busy` result if another operation is running.
+  selecting no override (`none` or an empty value) clears any override already
+  set on the BMC. At connection time, `none` leaves the BMC's boot flags alone.
+  The outcome is reported to every user on the status channel as a `result -`
+  line ("Boot device override applied." / "Unable to apply boot device
+  override.", or "Boot device override cleared." / "Unable to clear boot device
+  override."), or a `busy` result if another operation is running ("Another
+  operation is already in progress; the boot device override was not
+  changed.").
 
 `boot-device-persistent`
 : Whether the `boot-device` override persists across all subsequent boots rather
@@ -3207,7 +3216,10 @@ below.
   action is used. This parameter is optional. If not specified, the default of
   15 seconds is used. Valid values are 0 through 255; a value of 0 turns the
   identify LED off. Any other value is replaced by the default and a warning is
-  logged. The owner can change it while connected from the connection menu.
+  logged. It can be changed while connected from the connection menu by any
+  user who did not join with `read-only`, including users with
+  `disable-power-control`; the new value applies to every user of the
+  connection.
 
 `sel-max-entries`
 : The maximum number of System Event Log (SEL) entries included in an event log
@@ -3221,7 +3233,8 @@ below.
   This parameter is optional and defaults to `false`. It is also available in
   sharing profiles, so a shared view can be made observe-only for power control
   while the shared user still has keyboard access to the console. Boot device
-  changes from the connection menu are ignored for such users. See
+  changes from the connection menu are ignored for such users, and the menu
+  shows the current setting again. See
   [](ipmi-authorization).
 
 (ipmi-control-panel)=
@@ -3263,8 +3276,12 @@ is still running.
 The boot device settings (`boot-device` and `boot-device-persistent`) are also
 available in the built-in connection menu of the Guacamole web application, in
 the same way as the terminal settings. Changing `boot-device` there applies the
-override when the menu closes. The persistence setting is stored and used the
-next time the device is changed.
+override when the menu closes, and choosing no override clears an existing one.
+The persistence setting is stored and used the next time the device is changed;
+if both are changed at once, the new persistence applies to the new device. A
+change that guacd refuses (an invalid value, a busy BMC, or a user with
+`disable-power-control`) is not applied, and the menu shows the setting
+actually in effect.
 
 Each action opens a brief management session with the BMC, which can take a few
 seconds to establish. The actions run in the background, so the serial console
@@ -3290,7 +3307,7 @@ Every action that is carried out is logged by guacd at the INFO level, in the
 form `User "<name>" requested <action>: succeeded.`, where the result is
 `succeeded`, `failed`, or `cancelled`. The `<action>` is the name used on the
 control channel (such as `power-cycle` or `read-sel`), `a boot device override`,
-or `connect-time actions` for the boot device and power actions applied when the
+`clearing the boot device override`, or `connect-time actions` for the boot device and power actions applied when the
 connection is established, which are logged as requested by the connection
 owner.
 
@@ -3311,7 +3328,9 @@ line ending in a line feed (`\n`).
   long; a longer line is discarded. Read-only users get no handler for this
   stream, so it is never opened for them. If the user has
   `disable-power-control` set, the server refuses the stream with status 771
-  and the message "Chassis control is disabled for this user."
+  and the message "Chassis control is disabled for this user." Each user can
+  have one `ipmi-control` stream open at a time; another one is refused with
+  status 517 and the message "A control pipe is already open."
 
   ```
   request = id SP action [SP arg] LF
@@ -3349,10 +3368,13 @@ line ending in a line feed (`\n`).
 
   The texts are: "Command sent." / "Command failed." (power actions), "Power is
   on." / "Power is off." / "Unable to read the power state." (refresh-status),
-  "Identify LED activated." / "Unable to activate identify LED.", "Break sent."
-  / "Unable to send break.", "SEL download started (N entries)" / "Unable to
-  read System Event Log." / "Cancelled by a power action." / "SEL download in
-  progress" (read-sel), "Another operation is already in progress." / "Not
+  "Identify LED activated." / "Unable to activate identify LED." (or "Identify
+  LED turned off." / "Unable to turn off identify LED." when
+  `identify-interval` is 0), "Break sent." / "Unable to send break.", "SEL
+  download started (N entries)" / "Unable to read System Event Log." /
+  "Cancelled by a power action." / "No stream available for the download" /
+  "SEL download in progress" (read-sel), the boot device texts listed under
+  `boot-device` (`result -`), "Another operation is already in progress." / "Not
   connected yet." (`busy`), and "The connection is closing." / "Malformed
   request." / "Unknown action." / "This action takes no argument." (`error`).
 
