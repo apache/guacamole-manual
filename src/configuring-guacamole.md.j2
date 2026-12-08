@@ -3238,8 +3238,13 @@ below.
   console connects, after power actions, and when refresh status is used.
   Valid values are 0 and 5 through 3600; any other value is replaced by the
   default and a warning is logged. Each read opens a brief management session
-  with the BMC. A read never delays an action requested by a user: an action
-  requested during a read is accepted and runs right after it.
+  with the BMC. An action requested by a user is never refused because of a
+  read: an action requested while a read is in progress is accepted, and runs
+  as soon as that read finishes (normally well under a second, but up to
+  `chassis-timeout` if the BMC does not answer). While the BMC does not answer,
+  the periodic reads slow down, doubling the delay after each failed read up to
+  5 minutes (or `status-interval`, if longer); the first successful read
+  restores `status-interval`.
 
 `disable-power-control`
 : If set to "true", users of the connection cannot request chassis actions or
@@ -3267,19 +3272,25 @@ from guacd, which reads it from the BMC when the console connects, every
 never assumed from the actions sent. The panel also shows when the power state
 was last read successfully ("Checked"). If guacd cannot read it, it is shown as
 unknown, and the same happens if no successful read has been reported for three
-times `status-interval` (unless `status-interval` is 0).
+times `status-interval`, or two minutes if that is longer (unless
+`status-interval` is 0). guacd performs one chassis operation at a time, so a
+long operation such as a large event log download also holds back the periodic
+reads.
 
 After a power action is accepted by the BMC, the power state is shown in grey
 as in progress ("Power Cycling...", "Powering Off...", "Shutting Down...", and
 so on) while guacd reads the power state again after 1, 2, 4 and then every 8
-seconds, until the state the action should lead to is read: on for power on,
-power cycle and hard reset, and off for power off and soft shutdown. A power
-cycle is therefore never shown as off while the machine passes through that
-state. If that state is not reached within 30 seconds (180 seconds for a soft
+seconds, until the state the action should lead to is read: on for power on
+and hard reset, off for power off and soft shutdown, and on after off has been
+read for a power cycle (many BMCs keep the power on for a moment after
+accepting a power cycle). A power cycle is therefore never shown as off while
+the machine passes through that state, nor as on before the power has dropped. If that state is not reached within 30 seconds (180 seconds for a soft
 shutdown, as the operating system may take minutes to shut down), the state
 last read is shown, and the periodic reads continue. A diagnostic interrupt is
 not expected to change the power state, which is read once two seconds later.
-Other actions can still be used while this happens.
+Other actions can still be used while this happens; refresh status then
+answers "Power action in progress." instead of the state read, which may be
+one the machine is only passing through.
 
 The same power and console state is also shown in the corner of the connection
 (or in the header of its tile, when several connections are shown at once). Users who may control the chassis also
@@ -3412,7 +3423,10 @@ line ending in a line feed (`\n`).
   0 when it has just happened, or the age of the last read when a user joins
   (not sent if there has been no successful read yet). A client can consider
   the power state stale if no `checked` line arrives for a few status
-  intervals; the Guacamole web application shows it as unknown after three. `identify` is the current
+  intervals; the Guacamole web application shows it as unknown after three, or
+  after two minutes if that is longer. While the BMC does not answer, guacd
+  reads less often (see `status-interval`), but it has then already sent
+  `power unknown`. `identify` is the current
   `identify-interval`. A `result` line answers the request with the same `id`,
   followed by a human-readable description. The `id` is `-` when the result is
   not for a request sent through `ipmi-control`, such as a boot device change
@@ -3420,7 +3434,8 @@ line ending in a line feed (`\n`).
   `denied` is defined but not currently sent.
 
   The texts are: "Command sent." / "Command failed." (power actions), "Power is
-  on." / "Power is off." / "Unable to read the power state." (refresh-status),
+  on." / "Power is off." / "Power action in progress." / "Unable to read the
+  power state." (refresh-status),
   "Identify LED activated." / "Unable to activate identify LED." (or "Identify
   LED turned off." / "Unable to turn off identify LED." when
   `identify-interval` is 0), "Break sent." / "Unable to send break.", "SEL
