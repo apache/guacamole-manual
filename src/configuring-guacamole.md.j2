@@ -3063,8 +3063,11 @@ connect otherwise.
   If the username or password is blank, the web application prompts the
   connection owner for the missing value before anything is sent to the BMC. Only
   the owner is asked, and only if the owner is not `read-only` and the client
-  supports prompting; values sent by anyone else are ignored. Otherwise the
-  blank values are sent to the BMC as configured, which uses the BMC's
+  supports prompting. If another user sends a value before the owner answers,
+  the value is ignored, the prompt ends, and the connection is closed with
+  `Credentials were not supplied by the connection owner.` rather than
+  continuing with a blank value. If the owner cannot be prompted, the blank
+  values are sent to the BMC as configured, which uses the BMC's
   anonymous/null user if the BMC permits it.
 
   The management operations (power, boot, status, identify, and event log) use
@@ -3306,8 +3309,9 @@ but get no action buttons.
 Every action that is carried out is logged by guacd at the INFO level, in the
 form `User "<name>" requested <action>: succeeded.`, where the result is
 `succeeded`, `failed`, or `cancelled`. The `<action>` is the name used on the
-control channel (such as `power-cycle` or `read-sel`), `a boot device override`,
-`clearing the boot device override`, or `connect-time actions` for the boot device and power actions applied when the
+control channel (such as `power-cycle` or `read-sel`), `a serial break`,
+`a boot device override`, `clearing the boot device override`, or
+`connect-time actions` for the boot device and power actions applied when the
 connection is established, which are logged as requested by the connection
 owner.
 
