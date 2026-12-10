@@ -3060,19 +3060,34 @@ connect otherwise.
 : The password to authenticate with. This parameter is optional. If it is
   blank, the connection owner is prompted for it.
 
-  If the username or password is blank, the web application prompts the
-  connection owner for the missing value before anything is sent to the BMC. Only
-  the owner is asked, and only if the owner is not `read-only` and the client
-  supports prompting. If another user sends a value before the owner answers,
-  the value is ignored, the prompt ends, and the connection is closed with
-  `Credentials were not supplied by the connection owner.` rather than
-  continuing with a blank value. If the owner cannot be prompted, the blank
-  values are sent to the BMC as configured, which uses the BMC's
-  anonymous/null user if the BMC permits it.
+  If the username or password is blank (missing or empty) and
+  `allow-anonymous` is not set, the web application prompts the connection
+  owner for the missing value before anything is sent to the BMC. Only the
+  owner is asked. An empty answer counts as missing. If the owner cannot be
+  prompted (the owner is `read-only`, or the client does not support
+  prompting), if the owner answers with an empty value, or if another user
+  sends a value before the owner answers (the value is ignored and the prompt
+  ends), the connection is refused as unauthorized rather than continuing with
+  blank credentials, and nothing is sent to the BMC.
 
   The management operations (power, boot, status, identify, and event log) use
   the same username, password, K_g, privilege level, cipher suite, and workaround
   flags as the SOL session.
+
+`allow-anonymous`
+: If set to "true", a blank username and/or password is accepted as it is:
+  a blank username selects the IPMI null (anonymous) user, and a blank
+  password is sent as an empty password. The owner is not prompted for blank
+  values. This parameter is optional. By default it is not set, and blank
+  credentials are prompted for or refused as described above.
+
+  :::{warning}
+  Anonymous BMC login (the null user, or a user with an empty password) is a
+  known insecure BMC configuration, as anyone who can reach the BMC on the
+  network can log in. This is why it is refused unless explicitly allowed.
+  Only enable `allow-anonymous` for a BMC that is deliberately configured this
+  way.
+  :::
 
 `k-g`
 : The BMC key (K_g) used for two-key authentication, if the BMC is configured to
