@@ -3193,13 +3193,15 @@ below.
 `boot-device`
 : A boot device override to apply before any `power-on-connect` action: `none`,
   `pxe`, `disk`, `cdrom`, or `bios` (to enter the firmware setup utility).
-  This parameter is optional and defaults to
-  `none`, leaving the BMC's configured boot order unchanged; an empty value
-  means the same. The value is applied when the connection is established. It
-  can also be changed while connected, from the built-in connection menu (see
-  [](ipmi-control-panel)); selecting a device there applies the override, and
-  selecting no override (`none` or an empty value) clears any override already
-  set on the BMC. At connection time, `none` leaves the BMC's boot flags alone.
+  This parameter is optional and defaults to `none`, leaving the BMC's
+  configured boot order unchanged; an empty value means the same. `none` is
+  accepted in the connection configuration; the built-in connection menu
+  offers no override as its empty choice instead. The value is applied when
+  the connection is established. It can also be changed while connected, from
+  the built-in connection menu (see [](ipmi-control-panel)); selecting a
+  device there applies the override, and selecting the empty "no override"
+  choice clears any override already set on the BMC. At connection time,
+  `none` (or an empty value) leaves the BMC's boot flags alone.
   The outcome is reported to every user on the status channel as a `result -`
   line ("Boot device override applied." / "Unable to apply boot device
   override.", or "Boot device override cleared." / "Unable to clear boot device
