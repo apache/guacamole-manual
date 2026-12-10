@@ -3299,9 +3299,13 @@ seconds, until the state the action should lead to is read: on for power on
 and hard reset, off for power off and soft shutdown, and on after off has been
 read for a power cycle (many BMCs keep the power on for a moment after
 accepting a power cycle). A power cycle is therefore never shown as off while
-the machine passes through that state, nor as on before the power has dropped. If that state is not reached within 30 seconds (180 seconds for a soft
-shutdown, as the operating system may take minutes to shut down), the state
-last read is shown, and the periodic reads continue. A diagnostic interrupt is
+the machine passes through that state, nor as on before the power has dropped.
+If that state is not reached within 30 seconds (180 seconds for a soft
+shutdown, as the operating system may take minutes to shut down), the power
+state is shown as unknown rather than the state last read, which may be one
+the machine is only passing through, and every user is told "Power action not
+confirmed."; the next periodic read (or, if `status-interval` is 0, the next
+status refresh) then shows the actual state. A diagnostic interrupt is
 not expected to change the power state, which is read once two seconds later.
 Other actions can still be used while this happens; refresh status then
 answers "Power action in progress." instead of the state read, which may be
@@ -3432,7 +3436,9 @@ line ending in a line feed (`\n`).
   while guacd follows the effect of a power action, where `<action>` is the
   name of the power action as sent on `ipmi-control` (for example
   `power pending power-cycle`); it ends with the next `power` line, which
-  carries the state the action settled on. `power unknown` means the last read
+  carries the state the action settled on, or is `power unknown` followed by
+  `result - error Power action not confirmed.` if that state was not read
+  within the time allowed. Otherwise, `power unknown` means the last read
   failed. `checked` is sent after every successful read of the power state,
   whether or not the state changed, with the number of seconds since that read:
   0 when it has just happened, or the age of the last read when a user joins
@@ -3457,7 +3463,8 @@ line ending in a line feed (`\n`).
   download started (N entries)" / "Unable to read System Event Log." /
   "Cancelled by a power action." / "No stream available for the download" /
   "SEL download in progress" (read-sel), the boot device texts listed under
-  `boot-device` (`result -`), "Another operation is already in progress." / "Not
+  `boot-device` (`result -`), "Power action not confirmed." (`result -`, see
+  [](ipmi-control-panel)), "Another operation is already in progress." / "Not
   connected yet." (`busy`), and "The connection is closing." / "Malformed
   request." / "Unknown action." / "This action takes no argument." (`error`).
 
