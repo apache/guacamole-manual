@@ -2979,6 +2979,535 @@ available to the user associated with the `<authorize>` section containing it.
 The connection will connect to the Kubernetes server running on localhost and
 attach to the first container of the pod "mypod".
 
+### IPMI
+
+IPMI (the Intelligent Platform Management Interface) provides out-of-band access
+to a server's Baseboard Management Controller (BMC), independent of the host
+operating system. Guacamole's IPMI support connects to the BMC over IPMI 2.0
+(RMCP+) and attaches to its **Serial-over-LAN (SOL)** console, emulating a
+terminal on the server side which renders to the Guacamole client's display —
+much like SSH and telnet, but presenting the machine's *serial* console
+(BIOS/UEFI, the bootloader, and the operating system console). In addition to
+the console, the connection provides out-of-band chassis power control and
+diagnostics through a control panel in the Guacamole web application.
+
+IPMI support for Guacamole is provided by the libguac-client-ipmi library, which
+will be installed as part of guacamole-server if the required dependencies
+(libipmiconsole and libfreeipmi, from [FreeIPMI](https://www.gnu.org/software/freeipmi/))
+are present during the build.
+
+:::{important}
+Before a connection can succeed, IPMI-over-LAN and Serial-over-LAN must be
+enabled on the BMC, and you must use a cipher suite the BMC accepts. This is
+configured on the BMC, not in Guacamole, and the exact steps and cipher suite
+differ by vendor. See [Configuring BMCs for IPMI Serial-over-LAN](ipmi-bmc-configuration.md)
+for validated, per-vendor procedures (Dell iDRAC, Lenovo XCC, Supermicro) and
+ready-to-use connection examples.
+:::
+
+:::{note}
+In addition to the IPMI-specific parameters below, Guacamole's IPMI support
+also accepts the parameters of several features that Guacamole provides for
+multiple protocols:
+
+* [](disable-clipboard)
+* [](graphical-recording)
+* [](typescripts)
+* [](stdin-pipe)
+* [](terminal-behavior)
+* [](terminal-display-settings)
+
+The connection also accepts the common `read-only` parameter, which disables
+all input and lets users only observe the session.
+:::
+
+(ipmi-network-parameters)=
+
+#### Network parameters
+
+IPMI connections require a hostname or IP address defining the BMC to connect
+to. IPMI-over-LAN is standardized to use UDP port 623, and this is always used.
+
+`hostname`
+: The hostname or IP address of the BMC Guacamole should connect to.
+
+`timeout`
+: The IPMI session timeout, in seconds. It limits how long Guacamole waits for
+  the BMC to respond while the SOL session is being established, and it also
+  applies to an established session: if the BMC stops responding for this long,
+  the session is considered lost and the connection is closed with the error
+  `IPMI SOL session lost: <reason>`. This parameter is optional. If not
+  specified, the default of 60 seconds is used; a value of 0 or less selects
+  the FreeIPMI default. The management
+  sessions used for power, boot, status, identify, and event log operations have
+  their own timeouts (`chassis-timeout` and `chassis-retransmission-timeout`).
+
+(ipmi-authentication)=
+
+#### Authentication and encryption
+
+IPMI 2.0 authenticates using a username and password, optionally strengthened
+with a per-BMC key (K_g), and negotiates cryptography using a numeric cipher
+suite. By default, Guacamole requires an encrypting cipher suite and refuses to
+connect otherwise.
+
+`username`
+: The username to authenticate with. This parameter is optional. If it is
+  blank, the connection owner is prompted for it by the Guacamole web
+  application (see below).
+
+`password`
+: The password to authenticate with. This parameter is optional. If it is
+  blank, the connection owner is prompted for it.
+
+  If the username or password is blank (missing or empty) and
+  `allow-anonymous` is not set, the web application prompts the connection
+  owner for the missing value before anything is sent to the BMC. Only the
+  owner is asked. An empty answer counts as missing. If the owner cannot be
+  prompted (the owner is `read-only`, or the client does not support
+  prompting), if the owner answers with an empty value, or if another user
+  sends a value before the owner answers (the value is ignored and the prompt
+  ends), the connection is refused as unauthorized rather than continuing with
+  blank credentials, and nothing is sent to the BMC.
+
+  The management operations (power, boot, status, identify, and event log) use
+  the same username, password, K_g, privilege level, cipher suite, and workaround
+  flags as the SOL session.
+
+`allow-anonymous`
+: If set to "true", a blank username and/or password is accepted as it is:
+  a blank username selects the IPMI null (anonymous) user, and a blank
+  password is sent as an empty password. The owner is not prompted for blank
+  values. This parameter is optional. By default it is not set, and blank
+  credentials are prompted for or refused as described above.
+
+  :::{warning}
+  Anonymous BMC login (the null user, or a user with an empty password) is a
+  known insecure BMC configuration, as anyone who can reach the BMC on the
+  network can log in. This is why it is refused unless explicitly allowed.
+  Only enable `allow-anonymous` for a BMC that is deliberately configured this
+  way.
+  :::
+
+`k-g`
+: The BMC key (K_g) used for two-key authentication, if the BMC is configured to
+  require one. This parameter is optional. The value may be given as a plain
+  passphrase, or, to supply a binary key (which may contain NUL bytes), as a
+  hexadecimal string prefixed with `0x` (for example, `0xA1B2C3...`). If not
+  specified, the password is used as the BMC key, per the IPMI specification.
+  A value that is not a valid key (a hexadecimal string with an odd number of
+  digits or a character that is not a hexadecimal digit, or a key longer than
+  the IPMI maximum of 20 bytes) is rejected and the connection fails, rather
+  than connecting without the configured key.
+
+`privilege-level`
+: The IPMI privilege level to request for the session: `user`, `operator`, or
+  `admin`. This parameter is optional. If not specified, `operator` is used,
+  which is the level the IPMI specification requires for chassis power and boot
+  control; `user` is commonly refused SOL activation. The privilege required
+  for SOL is configurable on the BMC, and some vendors require `admin`; if SOL
+  activation fails with an "privilege level insufficient" error, set this to `admin`.
+  The BMC account must be granted at least the requested level. Any other value
+  is rejected and the connection fails.
+
+`cipher-suite`
+: The IPMI 2.0 RMCP+ cipher suite ID determining the authentication, integrity,
+  and confidentiality algorithms used. This parameter is optional. If not
+  specified, suite **3** (HMAC-SHA1 / HMAC-SHA1-96 / AES-CBC-128) is used, which
+  is the most widely supported encrypting suite. Suite **17** (HMAC-SHA256 /
+  HMAC-SHA256-128 / AES-CBC-128) is required by some hardened BMCs (such as
+  Lenovo XCC and HPE iLO in high-security mode). Suite `0` provides no
+  authentication, integrity, or encryption and is refused by default (see
+  `encryption-policy`). In the connection settings form this is a free-entry
+  numeric field, so any suite ID can be entered, not only 3 and 17.
+
+`encryption-policy`
+: The policy governing whether a non-encrypting cipher suite is permitted:
+
+  * `required` — (default) only cipher suites that provide confidentiality
+    (payload encryption) are allowed. If the configured `cipher-suite` does not
+    encrypt (suites 0, 1, 2, 6, 7, 11, 15, and 16), the connection is refused.
+  * `preferred` — a non-encrypting suite is permitted, but a warning is logged.
+  * `none` — any cipher suite is permitted, including those providing no
+    confidentiality.
+
+  This parameter is optional and should be left at `required` unless the BMC is
+  on an isolated, trusted network and cannot offer an encrypting suite.
+
+`workaround-flags`
+: A comma-separated list of FreeIPMI workaround flags and/or vendor presets to
+  apply to the IPMI session, for BMCs that deviate from the IPMI 2.0
+  specification. This parameter is optional; by default no workarounds are
+  applied. Accepted presets are `none`, `supermicro`, `intel`, `sun`, `dell`,
+  `hpe`, and `lenovo`; these may be combined with individual flag tokens such as
+  `supermicro20`, `opensesspriv`, or `integritycheckvalue`. In the connection
+  settings form this is a free-entry text field. See
+  [](ipmi-workaround-flags) in the BMC configuration chapter for the full list
+  and the tokens each preset expands to.
+
+(ipmi-serial-over-lan)=
+
+#### Serial-over-LAN session
+
+`sol-payload-instance`
+: The SOL payload instance to activate, from 1 to 15. This parameter is
+  optional. If not specified, instance 1 is used, which is correct for virtually
+  all BMCs (only a few multi-node systems expose additional instances).
+
+`keepalive-interval`
+: The interval, in seconds, at which SOL keepalive packets are sent to prevent
+  an idle BMC from silently dropping the session. This parameter is optional. If
+  not specified or set to 0, the FreeIPMI default is used. Setting an explicit
+  interval (for example, `30`) is recommended for BMCs known to drop idle
+  sessions, such as some Supermicro models.
+
+A BMC allows only one active SOL console per payload instance. If a second SOL
+console is opened to the same BMC (for example, from another Guacamole
+connection, or with `ipmitool sol activate`), it takes over the session and the
+first console is disconnected. Guacamole closes the first connection with the
+error `IPMI SOL session lost: <reason>`, where the reason is the one reported by
+the BMC. Some BMCs do not tell the first console that it was displaced. On
+those, the first connection closes only after the `timeout` period, with the
+reason `session timeout`.
+
+(ipmi-power-management)=
+
+#### Power management and boot control
+
+Chassis power state and one-time boot device overrides can be applied
+automatically when the connection is established, and are also available while
+connected through the control panel and the built-in connection menu, described
+below.
+
+`power-on-connect`
+: A chassis power action to perform automatically once the SOL session is
+  established: `none`, `on`, `reset`, or `cycle`. This parameter is optional and
+  defaults to `none`. Applying the action *after* the console has attached
+  allows the machine to be observed from the earliest stages of boot. Use with
+  care — `reset` and `cycle` are disruptive to a running system. This action
+  and the `boot-device` override run when the connection is established even
+  if `disable-power-control` is set on the owner's connection, because
+  `disable-power-control` limits what users request while connected, not the
+  connection's own configuration.
+
+`boot-device`
+: A boot device override to apply before any `power-on-connect` action: `none`,
+  `pxe`, `disk`, `cdrom`, or `bios` (to enter the firmware setup utility).
+  This parameter is optional and defaults to `none`, leaving the BMC's
+  configured boot order unchanged; an empty value means the same. `none` is
+  accepted in the connection configuration; the built-in connection menu
+  offers no override as its empty choice instead. The value is applied when
+  the connection is established. It can also be changed while connected, from
+  the built-in connection menu (see [](ipmi-control-panel)); selecting a
+  device there applies the override, and selecting the empty "no override"
+  choice clears any override already set on the BMC. At connection time,
+  `none` (or an empty value) leaves the BMC's boot flags alone.
+  The outcome is reported to every user on the status channel as a
+  `result boot` line ("Boot device override applied." / "Unable to apply boot device
+  override.", or "Boot device override cleared." / "Unable to clear boot device
+  override."). If the override cannot be applied because another operation is
+  running, the user who changed it gets a `result boot busy` line instead
+  ("Another operation is already in progress; the boot device override was not
+  changed.").
+
+`boot-device-persistent`
+: Whether the `boot-device` override persists across all subsequent boots rather
+  than applying only to the next boot. This parameter is optional and defaults
+  to `false` (the override applies to the next boot only, after which the normal
+  boot order resumes).
+
+`chassis-timeout`
+: The timeout, in milliseconds, for the brief management sessions opened with
+  the BMC to perform power, boot, status, identify, and System Event Log
+  operations. This parameter is optional. If not specified, the default of 8000
+  milliseconds is used. Unlike `timeout`, which applies to the SOL session and
+  is given in seconds, this value is given in milliseconds.
+
+`chassis-retransmission-timeout`
+: The time, in milliseconds, to wait for a response from the BMC before
+  retransmitting a request during those management sessions. This parameter is
+  optional. If not specified, the default of 1000 milliseconds is used. It must
+  be less than `chassis-timeout`. A value for either parameter that is not a
+  positive number is replaced by its default; if the retransmission timeout is
+  then not less than `chassis-timeout`, both values revert to their defaults. A
+  warning is logged in either case.
+
+`identify-interval`
+: The number of seconds the chassis identify LED stays lit when the identify
+  action is used. This parameter is optional. If not specified, the default of
+  15 seconds is used. Valid values are 0 through 255; a value of 0 turns the
+  identify LED off. Any other value is replaced by the default and a warning is
+  logged. It can be changed while connected from the connection menu by any
+  user who did not join with `read-only` or `disable-power-control`; the new
+  value applies to every user of the connection.
+
+`sel-max-entries`
+: The maximum number of System Event Log (SEL) entries included in an event log
+  download. This parameter is optional. If not specified, the default of 2000 is
+  used. Valid values are 1 through 65535; any other value is replaced by the
+  default and a warning is logged.
+
+`status-interval`
+: How often, in seconds, guacd reads the chassis power state while no other
+  chassis operation is running, so that the power state shown stays current
+  even when the machine is powered on or off by other means. This parameter is
+  optional. If not specified, the default of 30 seconds is used. A value of 0
+  disables these periodic reads; the power state is then read only when the
+  console connects, after power actions, and when refresh status is used.
+  Valid values are 0 and 5 through 3600; any other value is replaced by the
+  default and a warning is logged. Each read opens a brief management session
+  with the BMC. An action requested by a user is never refused because of a
+  read: an action requested while a read is in progress is accepted, and runs
+  as soon as that read finishes (normally well under a second, but up to
+  `chassis-timeout` if the BMC does not answer). While the BMC does not answer,
+  the periodic reads slow down, doubling the delay after each failed read up to
+  5 minutes (or `status-interval`, if longer); the first successful read
+  restores `status-interval`.
+
+`disable-power-control`
+: If set to "true", users of the connection cannot request chassis actions or
+  change the boot device. They still see the console and the status display.
+  This parameter is optional and defaults to `false`. It is also available in
+  sharing profiles, so a shared view can be made observe-only for power control
+  while the shared user still has keyboard access to the console. The boot
+  device and identify settings are not offered to such users in the connection
+  menu, and guacd refuses changes to them. See
+  [](ipmi-authorization).
+
+(ipmi-control-panel)=
+
+#### Control panel and connection menu
+
+While connected, the Guacamole web application shows an IPMI control panel. It
+requires a Guacamole web application that includes IPMI support, and it is not
+part of the terminal: there is no key sequence to open it, and all console
+output continues to reach the terminal while it is in use.
+
+The panel shows the chassis power state (on, off, or unknown) and whether the SOL
+console is connected, connecting, or disconnected. The power state always comes
+from guacd, which reads it from the BMC when the console connects, every
+`status-interval` seconds, and when the refresh status button is used; it is
+never assumed from the actions sent. The panel also shows when the power state
+was last read successfully ("Checked"). If guacd cannot read it, it is shown as
+unknown, and the same happens if no successful read has been reported for three
+times `status-interval`, or two minutes if that is longer (unless
+`status-interval` is 0). guacd performs one chassis operation at a time, so a
+long operation such as a large event log download also holds back the periodic
+reads.
+
+After a power action is accepted by the BMC, the power state is shown in grey
+as in progress ("Power Cycling...", "Powering Off...", "Shutting Down...", and
+so on) while guacd reads the power state again after 1, 2, 4 and then every 8
+seconds, until the state the action should lead to is read: on for power on
+and hard reset, off for power off and soft shutdown, and on after off has been
+read for a power cycle (many BMCs keep the power on for a moment after
+accepting a power cycle). A power cycle is therefore never shown as off while
+the machine passes through that state, nor as on before the power has dropped.
+If that state is not reached within 30 seconds (180 seconds for a soft
+shutdown, as the operating system may take minutes to shut down), the power
+state is shown as unknown rather than the state last read, which may be one
+the machine is only passing through, and every user is told "Power action not
+confirmed."; the next periodic read (or, if `status-interval` is 0, the next
+status refresh) then shows the actual state. A diagnostic interrupt is
+not expected to change the power state, which is read once two seconds later.
+Other actions can still be used while this happens; refresh status then
+answers "Power action in progress." instead of the state read, which may be
+one the machine is only passing through.
+
+The same power and console state is also shown in the corner of the connection
+(or in the header of its tile, when several connections are shown at once). Users who may control the chassis also
+see buttons for these actions, grouped under "Power" and "Utilities":
+
+* power on, soft shutdown (which asks the operating system to shut down), power
+  cycle, hard reset, power off, and diagnostic interrupt ("Send NMI");
+* identify, which lights the chassis identify LED for `identify-interval`
+  seconds (the button shows the duration, and turns the LED off when it is 0);
+* send a serial break;
+* download the System Event Log;
+* refresh status.
+
+Soft shutdown, power cycle, hard reset, power off, and diagnostic interrupt are
+shown as disruptive actions, and ask for confirmation naming the connection
+before they are sent. The result of each action is shown in the panel until it
+is dismissed or replaced by the next one. Users who joined with `read-only` or
+`disable-power-control` see a short note explaining why there are no buttons.
+
+The event log button downloads the System Event Log as a text file named
+`sel-<hostname>-<YYYYmmdd>-<HHMMSS>.txt`, with one line per entry and at most
+`sel-max-entries` entries. The time is UTC, and characters in the hostname other
+than letters, digits, `.` and `-` are replaced with `_`. Only one download per
+user can be in progress at a time. A power action cancels an event log read that
+is still running.
+
+The boot device settings (`boot-device` and `boot-device-persistent`) are also
+available in the built-in connection menu of the Guacamole web application, in
+the same way as the terminal settings, together with `identify-interval`, just
+above the control panel. Changing `boot-device` there applies the override when
+the menu closes, and choosing no override clears an existing one. Using one of
+the panel's buttons first sends any settings changed in the menu, so the action
+uses them; if the boot device was changed, the action is sent once guacd reports
+the override as applied, and is not sent at all if applying it fails.
+The persistence setting is stored and used the next time the device is changed;
+if both are changed at once, the new persistence applies to the new device. A
+change that guacd refuses (an invalid value or a busy BMC) is not applied, and
+the menu shows the setting actually in effect.
+
+Each action opens a brief management session with the BMC, which can take a few
+seconds to establish. The actions run in the background, so the serial console
+remains responsive while one is in progress. Only one action runs at a time. If
+an action is requested while another is running, it is refused with a "busy"
+result ("Another operation is already in progress.") and can be sent again once
+the first one finishes. An action requested before the console is connected is
+also refused as "busy" ("Not connected yet.").
+
+(ipmi-authorization)=
+
+#### Who can control the chassis
+
+Chassis actions and boot device changes are not tied to a particular Guacamole
+role. Any user who joins the connection without `read-only` can request them,
+including users who join through a sharing profile, unless
+`disable-power-control` is set for that user's connection or sharing profile.
+Users who join with `read-only` cannot send actions, but they still see the
+status display. Users with `disable-power-control` also see the status display
+but get no action buttons, and are not offered the boot device and identify
+settings.
+
+Every action that is carried out is logged by guacd at the INFO level, in the
+form `User "<name>" requested <action>: succeeded.`, where the result is
+`succeeded`, `failed`, or `cancelled`. The `<action>` is the name used on the
+control channel (such as `power-cycle` or `read-sel`), `a serial break`,
+`a boot device override`, `clearing the boot device override`, or
+`connect-time actions` for the boot device and power actions applied when the
+connection is established, which are logged as requested by the connection
+owner.
+
+Because the BMC account Guacamole uses may have full chassis rights, grant
+access to IPMI connections accordingly, and set `disable-power-control` on
+sharing profiles intended for observers.
+
+(ipmi-protocol-reference)=
+
+#### Control and status channels
+
+The control panel talks to guacd using two named pipe streams, so other clients
+can implement the same functionality. Both carry plain text. Each message is one
+line ending in a line feed (`\n`).
+
+`ipmi-control` (client to server)
+: A pipe stream opened by the client. Each line is one request, at most 256 bytes
+  long; a longer line is discarded. Read-only users get no handler for this
+  stream, so it is never opened for them. If the user has
+  `disable-power-control` set, the server refuses the stream with status 771
+  and the message "Chassis control is disabled for this user." Each user can
+  have one `ipmi-control` stream open at a time; another one is refused with
+  status 517 and the message "A control pipe is already open."
+
+  ```
+  request = id SP action [SP arg] LF
+  id      = 1*16 ( ALPHA / DIGIT / "-" )
+  action  = "power-on" / "power-off" / "power-cycle" / "hard-reset"
+          / "soft-shutdown" / "diagnostic-interrupt"
+          / "identify" / "refresh-status" / "read-sel" / "break"
+  ```
+
+  The `id` is chosen by the client and is returned in the matching `result`
+  line. For example, `r1 power-on`. The id `boot` is reserved for the results
+  of boot device changes, and a request using it is refused as malformed.
+
+`ipmi-status` (server to client)
+: A pipe stream opened by the server for every user, including read-only users.
+  The first line is always `version 1`. A client should ignore the stream if it
+  does not start with that line, and should ignore lines it does not recognize.
+
+  ```
+  version 1
+  access control|read-only|no-power
+  status-interval <seconds>
+  power on|off|unknown
+  power pending <action>
+  checked <age>
+  sol connected|connecting|disconnected
+  identify <seconds>
+  result <id|boot|-> ok|busy|denied|error <text>
+  ```
+
+  `access` is sent once when the user joins. Clients should offer action buttons
+  only for `control`. `status-interval` is also sent once when the user joins,
+  and is the connection's `status-interval` (0 if periodic reads are disabled).
+  `power` and `sol` are sent when the state changes, and the current values are
+  sent when a user joins. `power pending <action>` replaces the power state
+  while guacd follows the effect of a power action, where `<action>` is the
+  name of the power action as sent on `ipmi-control` (for example
+  `power pending power-cycle`); it ends with the next `power` line, which
+  carries the state the action settled on, or is `power unknown` followed by
+  `result - error Power action not confirmed.` if that state was not read
+  within the time allowed. Otherwise, `power unknown` means the last read
+  failed. `checked` is sent after every successful read of the power state,
+  whether or not the state changed, with the number of seconds since that read:
+  0 when it has just happened, or the age of the last read when a user joins
+  (not sent if there has been no successful read yet). A client can consider
+  the power state stale if no `checked` line arrives for a few status
+  intervals; the Guacamole web application shows it as unknown after three, or
+  after two minutes if that is longer. While the BMC does not answer, guacd
+  reads less often (see `status-interval`), but it has then already sent
+  `power unknown`. `identify` is the current
+  `identify-interval`. A `result` line answers the request with the same `id`,
+  followed by a human-readable description. The `id` is `boot` for the outcome
+  of a boot device change made through `boot-device` (for example from the
+  connection menu), so a client can wait for it before sending a power action
+  that should use the new boot device, and `-` for any other result not tied to
+  a request sent through `ipmi-control`. The server sends `ok`, `busy`, and `error`;
+  `denied` is defined but not currently sent.
+
+  The texts are: "Command sent." / "Command failed." (power actions), "Power is
+  on." / "Power is off." / "Power action in progress." / "Unable to read the
+  power state." (refresh-status),
+  "Identify LED activated." / "Unable to activate identify LED." (or "Identify
+  LED turned off." / "Unable to turn off identify LED." when
+  `identify-interval` is 0), "Break sent." / "Unable to send break.", "SEL
+  download started (N entries)" / "Unable to read System Event Log." /
+  "Cancelled by a power action." / "No stream available for the download" /
+  "SEL download in progress" (read-sel), the boot device texts listed under
+  `boot-device` (`result boot`), "Power action not confirmed." (`result -`, see
+  [](ipmi-control-panel)), "Another operation is already in progress." / "Not
+  connected yet." (`busy`), and "The connection is closing." / "Malformed
+  request." / "Unknown action." / "This action takes no argument." (`error`).
+
+The event log is not sent over these pipes. When a `read-sel` request succeeds,
+the server sends the log as a regular file stream (a `file` instruction, followed
+by `blob` instructions and `end`), which browsers save as a download. The server
+sends the next part after each `ack`, and only one download per user can be in
+progress at a time.
+
+(adding-ipmi)=
+
+#### Adding an IPMI connection
+
+If you are using the default authentication built into Guacamole, and you wish
+to grant access to an IPMI connection to a particular user, you need to locate
+the `<authorize>` section for that user within your `user-mapping.xml`, and add
+a section like the following within it:
+
+```xml
+<connection name="Unique Name">
+    <protocol>ipmi</protocol>
+    <param name="hostname">192.0.2.10</param>
+    <param name="username">ADMIN</param>
+    <param name="password">secret</param>
+    <param name="cipher-suite">3</param>
+    <param name="encryption-policy">required</param>
+</connection>
+```
+
+If added exactly as above, a new connection named "`Unique Name`" will be
+available to the user associated with the `<authorize>` section containing it.
+The connection will attach to the serial console of the BMC at 192.0.2.10 using an
+encrypted IPMI 2.0 session. Naturally, you will want to change some or all of
+these values, and the correct `cipher-suite` and any required `workaround-flags`
+depend on your BMC vendor — see
+[Configuring BMCs for IPMI Serial-over-LAN](ipmi-bmc-configuration.md).
+
 ### Common configuration options
 
 (disable-clipboard)=
