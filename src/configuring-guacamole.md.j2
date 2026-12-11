@@ -3202,11 +3202,12 @@ below.
   device there applies the override, and selecting the empty "no override"
   choice clears any override already set on the BMC. At connection time,
   `none` (or an empty value) leaves the BMC's boot flags alone.
-  The outcome is reported to every user on the status channel as a `result -`
-  line ("Boot device override applied." / "Unable to apply boot device
+  The outcome is reported to every user on the status channel as a
+  `result boot` line ("Boot device override applied." / "Unable to apply boot device
   override.", or "Boot device override cleared." / "Unable to clear boot device
-  override."), or a `busy` result if another operation is running ("Another
-  operation is already in progress; the boot device override was not
+  override."). If the override cannot be applied because another operation is
+  running, the user who changed it gets a `result boot busy` line instead
+  ("Another operation is already in progress; the boot device override was not
   changed.").
 
 `boot-device-persistent`
@@ -3411,7 +3412,8 @@ line ending in a line feed (`\n`).
   ```
 
   The `id` is chosen by the client and is returned in the matching `result`
-  line. For example, `r1 power-on`.
+  line. For example, `r1 power-on`. The id `boot` is reserved for the results
+  of boot device changes, and a request using it is refused as malformed.
 
 `ipmi-status` (server to client)
 : A pipe stream opened by the server for every user, including read-only users.
@@ -3427,7 +3429,7 @@ line ending in a line feed (`\n`).
   checked <age>
   sol connected|connecting|disconnected
   identify <seconds>
-  result <id|-> ok|busy|denied|error <text>
+  result <id|boot|-> ok|busy|denied|error <text>
   ```
 
   `access` is sent once when the user joins. Clients should offer action buttons
@@ -3451,9 +3453,11 @@ line ending in a line feed (`\n`).
   reads less often (see `status-interval`), but it has then already sent
   `power unknown`. `identify` is the current
   `identify-interval`. A `result` line answers the request with the same `id`,
-  followed by a human-readable description. The `id` is `-` when the result is
-  not for a request sent through `ipmi-control`, such as a boot device change
-  made from the connection menu. The server sends `ok`, `busy`, and `error`;
+  followed by a human-readable description. The `id` is `boot` for the outcome
+  of a boot device change made through `boot-device` (for example from the
+  connection menu), so a client can wait for it before sending a power action
+  that should use the new boot device, and `-` for any other result not tied to
+  a request sent through `ipmi-control`. The server sends `ok`, `busy`, and `error`;
   `denied` is defined but not currently sent.
 
   The texts are: "Command sent." / "Command failed." (power actions), "Power is
@@ -3465,7 +3469,7 @@ line ending in a line feed (`\n`).
   download started (N entries)" / "Unable to read System Event Log." /
   "Cancelled by a power action." / "No stream available for the download" /
   "SEL download in progress" (read-sel), the boot device texts listed under
-  `boot-device` (`result -`), "Power action not confirmed." (`result -`, see
+  `boot-device` (`result boot`), "Power action not confirmed." (`result -`, see
   [](ipmi-control-panel)), "Another operation is already in progress." / "Not
   connected yet." (`busy`), and "The connection is closing." / "Malformed
   request." / "Unknown action." / "This action takes no argument." (`error`).
