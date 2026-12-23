@@ -907,16 +907,17 @@ Vault.
 
 :::{note}
 - Vault will change the password of these accounts on check-out and so these
-  account should be dedicated to Vault.
-- Guacamole requests a TTL of 2 hours. If the role is configured with a shorter
-  TTL, the account will be assumed to be checked in after this shorter delay.
+  accounts should be dedicated to Vault.
+- Guacamole requests a checkout lifetime of two hours by default. This can be
+  changed using the application-wide `vault-ldap-service-ttl` property.
+  Vault may grant a shorter lifetime.
 :::
 
 :::{warning}
-At the moment Guacamole does not guarantee that the account will be checked in
-when the connection is terminated, though it does attempt to do so. The pool of
-service accounts available should take this into account and assume the
-check-in will happen at the end of the 2 hours TTL
+Guacamole attempts to check in an unexpired account when its connection closes,
+but does not close an active connection or force a check-in when the checkout
+expires. Vault may return the account to the pool while the connection remains
+open, allowing the account to be offered to another connection.
 :::
 
 ### Creating a Database Secret Engine for Guacamole
@@ -1394,17 +1395,25 @@ in the following manner
 ${vault://{MOUNT_PATH}/library/{ROLE}/{username/password}}
 ```
 
-An example of a valid token might then be `${vault://ldap/creds/guacamole/username}`,
-where the value of `ROLE` here is `guacamole`.
+An example of a service account token is
+`${vault://ldap/library/guacamole/username}`, where `ROLE` is `guacamole`.
 
-Please note that Guacamole does not touch the lease times associated with these
-accounts in the vault.
+For service accounts, `vault-ldap-service-ttl` specifies the requested checkout
+lifetime in seconds. It is application-wide, must be a positive integer, and
+defaults to 7200 seconds (two hours). Vault may grant a shorter lifetime.
+Guacamole tracks the returned lease duration for each checkout.
 
 :::{warning}
-Guacamole attempts to check-in the service accounts when the tunnel is closed.
-However, a maximum lease time of the service accounts of 2 hours is imposed by
-Guacamole and after this time the Vault will automatically assume the account
-is again available.
+Guacamole attempts to check in each account when its associated tunnel closes,
+or if connection setup fails, provided Guacamole considers the checkout
+unexpired. Check-in is asynchronous and is not guaranteed to succeed.
+
+Guacamole does not force a check-in or disconnect an active tunnel when the
+lease expires. Once Guacamole considers the checkout expired, it does not
+attempt to check in that account and relies on Vault for expiry handling.
+Vault may return the account to the pool while the tunnel is still open, so the
+same account may be offered to another connection. Plan checkout lifetimes and
+service account pools accordingly.
 :::
 
 #### SSH Secret Engine
