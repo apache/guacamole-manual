@@ -1481,9 +1481,32 @@ This token returns a **signed SSH public certificate** that Guacamole can
 use for authentication.
 
 :::{note}
-The username of the connection is a necessary field for the generated
-certificate. It can be an explicit value or another token, that will be
-resolved before inclusion in the ssh certificate.
+For SSH certificate signing or issuance, Guacamole resolves the connection's
+`username` parameter and passes the result to Vault as `valid_principals`. The
+result must be non-empty and permitted by the Vault SSH role.
+
+The username may contain a literal value, tokens already supplied to the
+connection such as `${GUAC_USERNAME}`, or Vault parameter tokens directly
+specified in the username. Guacamole retrieves those Vault tokens before
+requesting certificates referenced directly by connection parameters. For
+example:
+
+| Connection parameter | Value |
+| -------------------- | ----- |
+| `username` | `${vault://kv2/guacamole/batman/username}` |
+| `private-key` | `${vault://ssh/sign/guacamole_cert/private}` |
+| `public-key` | `${vault://ssh/sign/guacamole_cert/public}` |
+
+Vault tokens in the username cannot themselves contain Vault sub-tokens such
+as `{GUAC_USERNAME}` or depend on the certificate being requested. Secrets
+defined in `vault-token-mapping.yml` are not available to resolve the username
+within the same batch. Similarly, a certificate obtained through a manual
+mapping cannot use a Vault username token being retrieved in that batch.
+
+An empty username or an unresolved required username token prevents certificate
+signing or issuance, but other secret types do not themselves require a
+principal. If retrieval of a Vault token used in the username fails, the
+remaining dynamic Vault lookups waiting on that token also fail.
 :::
 
 ###### SSH Signed Certificate Query Parameters
@@ -1497,7 +1520,7 @@ particular token. The following query parameters are supported
 
 - **key_type** : Valid values are `ed25519`, `ec` and `rsa`. This query parameter
   is supported by both signed and issued certificates
-- **key_bits** : Valid values are `4096` and `2048` for RSA certificates and
+- **key_bits** : Valid values are `2048`, `3072` and `4096` for RSA certificates and
   `256`, `384` and `521` for ECDSA certificates.
 
 Invalid values or unknown query parameters are ignored. An example of the use
@@ -1573,8 +1596,10 @@ is interpreted as `{SUB_TOKEN}`. The allowed sub-token values are:
 
 `{USERNAME}`
 : The username field of the connection is substituted into the vault token
-  before it is looked up. The username of the connection must not be empty
-  or itself include a token.
+  before it is looked up. For tokens directly specified in connection
+  parameters, the username may contain tokens already supplied to the
+  connection or Vault parameter tokens directly specified in the username.
+  The resulting username must not be empty or contain unresolved tokens.
 
 `{HOSTNAME}`
 : The hostname field of the connection is substituted into the vault token
