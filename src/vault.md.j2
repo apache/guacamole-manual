@@ -306,6 +306,20 @@ The following `SECRET` types are supported:
   field, a "password" or "hidden" custom field will be used as long as it
   has the word "passphrase" in its label (case-insensitive).
 
+{samp}`CUSTOM_{LABEL}`
+: The value of the custom field whose label, once normalized, is `LABEL`. A
+  label is normalized by replacing each run of characters other than letters
+  and digits with `_` and converting the result to upper case, so a custom field
+  labeled "Employee ID" is available as `${KEEPER_SERVER_CUSTOM_EMPLOYEE_ID}`.
+  Only "text", "hidden", "URL", and "password" fields with single-line values
+  are available. If more than one custom field has the same normalized label,
+  none of them are available.
+
+`CUSTOM_FIELDS`
+: The label and value of every custom field available as `CUSTOM_{LABEL}`, in
+  the form {samp}`{Label}={Value}`, one per line. If a custom field is labeled
+  "Fields", this token refers to all custom fields rather than that field.
+
 For example, the `${KEEPER_USER_PASSWORD}` token would retrieve the password
 for the user specified by the `username` parameter, and `${KEEPER_SERVER_KEY}`
 would retrieve the private key for the server specified by the `hostname`

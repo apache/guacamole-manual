@@ -104,3 +104,35 @@ postgresql-socket-timeout: 0
 # By default, PostgreSQL queries will retrieve no more than 5000 objects.
 #
 postgresql-batch-size: 5000
+
+#
+# The maximum number of database connections that may be in use at once. Must be
+# at least 1. The total across all Guacamole instances and other clients of the
+# database must stay below the server's max_connections, or new connections will
+# be refused.
+#
+# By default, no more than 10 connections will be used.
+#
+postgresql-pool-max-active: 10
+
+#
+# The maximum number of idle database connections kept open for reuse. Idle
+# connections are kept open indefinitely, each holding a connection slot and
+# memory on the database server. Connections returned beyond this number are
+# closed and have to be reopened.
+#
+# By default, no more than 5 idle connections will be kept open.
+#
+postgresql-pool-max-idle: 5
+
+#
+# The number of milliseconds a database connection must have been unused before
+# it is tested with a "SELECT 1" query. At 0, every connection is tested each
+# time it is taken from or returned to the pool, and other requests wait for the
+# pool while the test runs. A negative value disables testing. Keep this below
+# the shortest idle timeout between Guacamole and the database, or the first
+# query on a dropped connection will fail.
+#
+# By default, this is 0.
+#
+postgresql-pool-ping-not-used-for: 0
