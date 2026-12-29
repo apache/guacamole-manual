@@ -590,6 +590,13 @@ between UTF-8 and ISO 8859-1 when exchanging clipboard data with the VNC
 server, but this behavior can be overridden with the `clipboard-encoding`
 parameter.
 
+If the VNC server supports the Extended Clipboard pseudo-encoding (TigerVNC,
+for example) and guacd was built against libvncclient 0.9.15 or later,
+clipboard text is exchanged with the VNC server as UTF-8 in both directions,
+as that extension requires. The `clipboard-encoding` parameter applies only to
+VNC servers without the Extended Clipboard, which still exchange clipboard data
+through the standard VNC clipboard messages.
+
 :::{important}
 *The only clipboard encoding guaranteed to be supported by VNC servers is ISO
 8859-1.* You should only override the clipboard encoding using the
@@ -598,7 +605,9 @@ supports other encodings.
 :::
 
 `clipboard-encoding`
-: The encoding to assume for the VNC clipboard. This parameter is optional.
+: The encoding to assume for the VNC clipboard. This applies only to the
+  standard VNC clipboard messages; clipboard text exchanged through the
+  Extended Clipboard is always UTF-8. This parameter is optional.
   By default, the standard encoding ISO 8859-1 will be used. *Only use this
   parameter if you are sure your VNC server supports other encodings beyond
   the standard ISO 8859-1.*
