@@ -166,6 +166,8 @@ as well as any additional features of those protocols:
 
 * Kubernetes support depends on libwebsockets, OpenSSL, and Pango.
 
+* IPMI support depends on FreeIPMI (libipmiconsole and libfreeipmi) and Pango.
+
 The `guacenc` utility, provided by guacamole-server to translate screen
 recordings into video, depends on FFmpeg, and will only be built if at least
 the libavcodec, libavformat, libavutil, and libswscale libraries provided by
@@ -192,6 +194,19 @@ carefully before deciding not to install an optional dependency.
     - `libavcodec-dev`, `libavformat-dev`, `libavutil-dev`, `libswscale-dev`
   * - Fedora / CentOS / RHEL package
     - `ffmpeg-devel`
+  :::
+
+[FreeIPMI](https://www.gnu.org/software/freeipmi/)
+: The libipmiconsole and libfreeipmi libraries provided by FreeIPMI are required
+  for IPMI Serial-over-LAN support. If you do not wish to build IPMI support,
+  these libraries are not needed.
+
+  :::{list-table}
+  :stub-columns: 1
+  * - Debian / Ubuntu package
+    - `libfreeipmi-dev`, `libipmiconsole-dev`
+  * - Fedora / CentOS / RHEL package
+    - `freeipmi-devel`
   :::
 
 [FreeRDP](http://www.freerdp.com/)
@@ -234,8 +249,8 @@ carefully before deciding not to install an optional dependency.
 
 [Pango](http://www.pango.org/)
 : Pango is a text layout library which Guacamole uses to render text for
-  protocols that require a terminal (Kubernetes, SSH, and telnet). If you do
-  not wish to build any terminal-based protocol support, this library is not
+  protocols that require a terminal (IPMI, Kubernetes, SSH, and telnet). If you
+  do not wish to build any terminal-based protocol support, this library is not
   needed.
 
   :::{list-table}
@@ -447,6 +462,7 @@ guacamole-server version {{ version }}
      libssl .............. yes
      libswscale .......... yes
      libtelnet ........... yes
+     freeipmi ............ yes
      libVNCServer ........ yes
      spice-gtk ........... yes
      libphodav ........... yes
@@ -462,6 +478,7 @@ guacamole-server version {{ version }}
       RDP ........... yes
       SSH ........... yes
       Telnet ........ yes
+      IPMI .......... yes
       VNC ........... yes
       SPICE ......... yes
 
@@ -512,6 +529,7 @@ guacamole-server version {{ version }}
      libssl .............. yes
      libswscale .......... yes
      libtelnet ........... yes
+     freeipmi ............ yes
      libVNCServer ........ yes
      spice-gtk ........... yes
      libphodav ........... yes
@@ -527,6 +545,7 @@ guacamole-server version {{ version }}
       RDP ........... yes
       SSH ........... yes
       Telnet ........ yes
+      IPMI .......... yes
       VNC ........... yes
       SPICE ......... yes
 
@@ -564,7 +583,7 @@ running `configure`, you find support for something you wanted is missing,
 simply install the corresponding dependencies and run `configure` again.
 
 :::{important}
-All protocols that require a terminal (Kubernetes, SSH, and telnet) require
+All protocols that require a terminal (IPMI, Kubernetes, SSH, and telnet) require
 that fonts are installed on the Guacamole server in order to function, as
 output from the terminal cannot be rendered otherwise. Support for these
 protocols will build just fine if fonts are not installed, but it will render

@@ -38,6 +38,7 @@ security
 
 Configuration <configuring-guacamole>
 Serial console configuration <serial-console-configuration>
+IPMI BMC configuration <ipmi-bmc-configuration>
 General usage <using-guacamole>
 Administration <administration>
 troubleshooting
