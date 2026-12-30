@@ -498,6 +498,16 @@ If you wish to override the current display language, you can do so by
 selecting a different language within the "Display language" field. The change
 will take effect immediately.
 
+### Theme
+
+By default, the "Theme" field is set to "Follow system". Guacamole uses
+the light or dark theme indicated by your browser and switches automatically
+when you change your system's appearance.
+
+To use the same theme regardless of your system settings, select "Light" or
+"Dark". The change takes effect immediately. Your browser remembers this
+setting even after you log out.
+
 (changing-password)=
 
 ### Changing your password
