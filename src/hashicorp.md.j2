@@ -499,20 +499,25 @@ userPassword: {ARGON2}$argon2id$v=19$m=7168,t=5,p=1$4JbzrJjMiH8x6Qfe5WsNtA$n5tzU
 ldapadd -x -D "cn=admin,dc=example,dc=com" -W -f adduser.ldif
 ```
 4. **Grant Vault Permissions to Modify Passwords**:
-Modify the LDAP ACLs to allow the Vault account to read and modify the
-`userPassword` attribute. Example LDIF for OpenLDAP:
+Vault needs to write the `userPassword` attribute of any user that might be
+used by a static role or a service account. Example LDIF for OpenLDAP
+(`userpassword.ldif`), covering every user directly under
+`ou=users,dc=example,dc=com`:
 
 ```ldif
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 add: olcAccess
-olcAccess: {0}to attrs=userPassword
-  by dn.exact="uid=vault,ou=users,dc=example,dc=com"  write
-  by self write
-  by anonymous auth
-  by dn.base="cn=admin,dc=example,dc=com" manage
-  by * none
+olcAccess: {0}to dn.onelevel="ou=users,dc=example,dc=com" attrs=userPassword
+  by dn.exact="uid=vault,ou=users,dc=example,dc=com" =w
+  by * break
 ```
+
+The `=w` privilege allows passwords to be written, but not read. The
+`by * break` clause leaves the access of everyone else to be decided by your
+existing rules. The rule **must appear before** any generic rule, such as
+`to attrs=userPassword` or `to *`, which is why it is inserted at position
+`{0}`.
 
 :::{warning}
 Extreme care must be taken when modifying the permissions to access the LDAP.
@@ -524,41 +529,17 @@ you make.
 ```bash
 ldapmodify -x -D "cn=admin,cn=config" -W -f userpassword.ldif
 ```
+
 :::{warning}
-The above rule grants the Vault server **write access to all passwords** in
-the `ou=users,dc=example,dc=com` subtree. **This is not secure for
-production!**
-
-**Best Practice**: Isolate Vault-managed accounts in a **dedicated DN**
-(e.g., `ou=vault,dc=example,dc=com`) and restrict write permissions to this DN
-only. Example:
-
-```ldif
-dn: olcDatabase={2}mdb,cn=config
-changetype: modify
-add: olcAccess
-olcAccess: {0}to dn.subtree="ou=vault,dc=example,dc=com" attrs=userPassword
-  by dn.exact="uid=vault,ou=users,dc=example,dc=com" manage
-  by anonymous auth
-  by dn.base="cn=admin,dc=example,dc=com" manage
-  by * none
-```
-
-This rule **must appear before** any generic `userPassword` rules to take
-effect.
+This rule allows Vault to change the password of **every** user in
+`ou=users,dc=example,dc=com`. Keep administrator accounts outside of this DN,
+and protect the Vault configuration accordingly.
 :::
 
 5. **For Dynamic LDAP Roles**:
-If you plan to use **dynamic LDAP roles**, Vault needs permissions to **create
-and delete accounts** in the LDAP directory. Example LDIF:
-
-```ldif
-dn: olcDatabase={1}mdb,cn=config
-changetype: modify
-add: olcAccess
-olcAccess: {3}to dn.subtree="dc=example,dc=com"
-  by dn.exact="uid=vault,ou=users,dc=example,dc=com" write
-```
+If you plan to use **dynamic LDAP roles**, Vault also needs permissions to
+create and delete accounts. See *Configure LDAP Permissions for Dynamic Roles*
+below.
 
 #### Configuring the LDAP Secret Engine in Vault
 
@@ -788,30 +769,35 @@ changetype: delete
 
 3. **Configure LDAP Permissions for Dynamic Roles**
 
-For Vault to **create and delete accounts**, it needs **sufficient
-permissions** in your LDAP directory. Specifically:
+For Vault to **create and delete accounts**, it needs:
 
-- **Write access** to the **DN subtree** where accounts will be created (e.g.
-  `ou=users,dc=example,dc=com`).
-- **Write access** for the `userPassword` attribute
-
-To grant Vault **full write access** to a subtree (e.g., `ou=dynamic,dc=example,dc=com`), use the following LDIF:
+- **Write access** to the `children` of the DN where accounts are created
+  (e.g. `ou=users,dc=example,dc=com`), so that entries can be added to and
+  removed from it.
+- **Write access** to the `entry` of any dynamic account, recognized by the
+  prefix given by the `username_template` of the role (`v_` in the example
+  below).
 
 ```ldif
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 add: olcAccess
-olcAccess: {2}to dn.subtree="ou=dynamic,dc=example,dc=com"
-  by dn.exact="uid=vault,ou=users,dc=example,dc=com" write
-  by * none
+olcAccess: {0}to dn.exact="ou=users,dc=example,dc=com" attrs=children
+  by dn.exact="uid=vault,ou=users,dc=example,dc=com" =w
+  by * break
+olcAccess: {1}to dn.regex="^uid=v_[^,]+,ou=users,dc=example,dc=com$" attrs=entry
+  by dn.exact="uid=vault,ou=users,dc=example,dc=com" =w
+  by * break
 ```
 
-:::{warning}
-Granting **write access** to a broad subtree (e.g., `ou=users,dc=example,dc=com`)
-can be a **security risk**. **Best practice** is to:
+As above, these rules must appear before any generic rule.
 
-- **Isolate dynamic accounts** in a dedicated subtree (e.g., `ou=dynamic,dc=example,dc=com`).
-- **Restrict Vault’s permissions** to only this subtree.
+:::{warning}
+These rules do not restrict the attributes of a new entry, so anyone able to
+modify the dynamic roles in Vault can choose the attributes of the accounts
+created, such as `gidNumber`. Restrict access to the role configuration
+accordingly. Also ensure that the names of other accounts do not start with the
+dynamic prefix, as Vault could delete them.
 :::
 
 4. **Create the Dynamic Role in Vault**
@@ -831,11 +817,10 @@ curl -s \
     "deletion_ldif": "dn: uid={{.Username}},ou=users,dc=example,dc=com\nchangetype: delete",
     "rollback_ldif": "dn: uid={{.Username}},ou=users,dc=example,dc=com\nchangetype: delete",
     "username_template": "v_{{.RoleName}}_{{random 6}}",
-    "dn": "uid=vault,ou=users,dc=example,dc=com",
     "default_ttl": "1h",
     "max_ttl": "24h"
   }' \
-  http://127.0.0.1:8200/v1/ldap/roles/guacamole
+  http://127.0.0.1:8200/v1/ldap/role/guacamole
 {% endraw %}
 ```
 
@@ -995,6 +980,7 @@ curl -s \
       "ALTER ROLE \"{{name}}\" WITH PASSWORD '\''{{password}}'\'' VALID UNTIL '\''{{expiration}}'\'';"
     ],
     "revocation_statements": [
+      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '\''{{name}}'\'';",
       "REASSIGN OWNED BY \"{{name}}\" TO CURRENT_USER;",
       "DROP OWNED BY \"{{name}}\";",
       "DROP ROLE IF EXISTS \"{{name}}\";"
@@ -1011,6 +997,12 @@ curl -s \
   generated credentials.
 - `renew_statements`: SQL commands to renew the credentials for an existing
   role.
+- `revocation_statements`: SQL commands to remove a role when its credentials
+  expire. Guacamole keeps database connections open, so these must first
+  terminate the role's sessions, allowing Guacamole to reconnect with new
+  credentials. Without this, database queries fail with `permission denied`.
+  The account Vault uses to access the database must be permitted to terminate
+  these sessions.
 - `{% raw %}{{name}}{% endraw %}` and `{% raw %}{{password}}{% endraw %}`: 
   Placeholders for the dynamically generated username and password.
 :::
