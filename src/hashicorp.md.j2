@@ -635,26 +635,8 @@ can communicate with the LDAP server.
 #### Creating a Static LDAP Role for Guacamole
 
 Static roles use **existing LDAP accounts** and rotate their passwords
-automatically. The syntax is different here depending on whether you are
-using OpenBao or Hashicorp Vault.
-
-**For HashiCorp Vault**:
-
-```bash
-curl -s \
-  --header "X-Vault-Token: $VAULT_TOKEN" \
-  --header "Content-Type: application/json" \
-  --request POST \
-  --data '{
-    "role_name": "guacamole",
-    "username": "guacamole",
-    "dn": "cn=guacamole,ou=users,dc=example,dc=com",
-    "rotation_period": "1h"
-  }' \
-  http://127.0.0.1:8200/v1/ldap/static-role
-```
-
-**For OpenBao**:
+automatically. The name of the role is the last part of the request path, here
+`guacamole`:
 
 ```bash
 curl -s \
